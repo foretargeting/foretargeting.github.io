@@ -4,9 +4,7 @@
   const pause = id("pause"), sound = id("sound"), exit = id("exit")
   if (!film.showModal) return
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
-  const key = "ft:film-intro-v11"
-  let seen = false, closing = false, intro = false, playId = 0
-  try { seen = sessionStorage.getItem(key) === "1" } catch {}
+  let closing = false, playId = 0
   function icons(button, second) {
     button.querySelectorAll("svg").forEach((svg, i) => svg.toggleAttribute("hidden", i !== Number(second)))
   }
@@ -25,7 +23,6 @@
     ++playId
     media.pause()
     film.classList.add("ft-closing")
-    if (intro) { try { sessionStorage.setItem(key,"1") } catch {} }
     setTimeout(() => {
       film.close()
       document.documentElement.classList.remove("ft-cinema")
@@ -43,16 +40,15 @@
     }
     sync()
   }
-  function show(auto){
+  function show(){
     if (film.open || media.error) return
     const vertical = matchMedia("(max-aspect-ratio: 4/5)").matches
-    const clip = "static/film/" + (vertical ? "portrait.mp4?v=11" : "foretargeting.mp4?v=11")
-    media.poster = "static/film/" + (vertical ? "portrait.jpg?v=11" : "poster.jpg?v=11")
+    const clip = "static/film/" + (vertical ? "portrait.mp4?v=12" : "foretargeting.mp4?v=12")
+    media.poster = "static/film/" + (vertical ? "portrait.jpg?v=12" : "poster.jpg?v=12")
     if (media.getAttribute("src") !== clip) media.src = clip
-    intro = auto
     start.hidden = true
-    exit.querySelector("span").textContent = auto ? "Skip intro" : "Close"
-    media.muted = auto
+    exit.querySelector("span").textContent = "Close"
+    media.muted = false
     media.currentTime = 0
     document.documentElement.classList.add("ft-cinema")
     film.showModal()
@@ -81,7 +77,6 @@
   document.addEventListener("click", e => {
     if (!e.target.closest("#ft-watch") || media.error || e.ctrlKey || e.metaKey || e.shiftKey) return
     e.preventDefault()
-    show(false)
+    show()
   })
-  if (!seen && !reduced && !location.hash && !navigator.connection?.saveData) show(true)
 })()
