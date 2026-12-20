@@ -500,12 +500,12 @@
     });
   })();
 
-  // ---------------------------------------------------------------- Paper, arXiv, Video, Code and Data are not out yet: hover or click says so
+  // ---------------------------------------------------------------- Show dated announcements only on activation
   document.querySelectorAll("a[data-soon]").forEach(a => {
     a.removeAttribute("title");   // the pop-up says it; no second browser tooltip
     const tipOf = () => {
       let tip = a.querySelector(".soon-tip");
-      if (!tip) { tip = document.createElement("span"); tip.className = "soon-tip"; tip.setAttribute("role", "status"); tip.textContent = "Coming soon"; a.appendChild(tip); }
+      if (!tip) { tip = document.createElement("span"); tip.className = "soon-tip"; tip.setAttribute("role", "status"); tip.textContent = a.dataset.soon || "Coming soon"; a.appendChild(tip); }
       return tip;
     };
     const show = ms => {
@@ -515,8 +515,15 @@
       clearTimeout(a._soon); if (ms) a._soon = setTimeout(() => tip.classList.remove("on"), ms);
     };
     a.addEventListener("click", e => { e.preventDefault(); show(1600); });
-    a.addEventListener("mouseenter", () => show(0));
-    a.addEventListener("mouseleave", () => { clearTimeout(a._soon); const t = a.querySelector(".soon-tip"); if (t) t.classList.remove("on"); });
+    if (a.dataset.soon) {
+      a.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); a.click(); }
+        if (e.key === "Escape") a.querySelector(".soon-tip")?.classList.remove("on");
+      });
+    } else {
+      a.addEventListener("mouseenter", () => show(0));
+      a.addEventListener("mouseleave", () => { clearTimeout(a._soon); const t = a.querySelector(".soon-tip"); if (t) t.classList.remove("on"); });
+    }
   });
 
   // ---------------------------------------------------------------- bibtex
