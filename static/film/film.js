@@ -43,8 +43,8 @@
   function show(){
     if (film.open || media.error) return
     const vertical = matchMedia("(max-aspect-ratio: 4/5)").matches
-    const clip = "static/film/" + (vertical ? "portrait.mp4?v=13" : "foretargeting.mp4?v=13")
-    media.poster = "static/film/" + (vertical ? "portrait.jpg?v=12" : "poster.jpg?v=12")
+    const clip = "static/film/" + (vertical ? "portrait.mp4?v=14" : "foretargeting.mp4?v=14")
+    media.poster = "static/film/" + (vertical ? "portrait.jpg?v=14" : "poster.jpg?v=14")
     if (media.getAttribute("src") !== clip) media.src = clip
     start.hidden = true
     exit.querySelector("span").textContent = "Close"
