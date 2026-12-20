@@ -43,8 +43,8 @@
   function show(){
     if (film.open || media.error) return
     const vertical = matchMedia("(max-aspect-ratio: 4/5)").matches
-    const clip = "static/film/" + (vertical ? "portrait.mp4?v=15" : "foretargeting.mp4?v=15")
-    media.poster = "static/film/" + (vertical ? "portrait.jpg?v=15" : "poster.jpg?v=15")
+    const clip = "static/film/" + (vertical ? "portrait.mp4?v=16" : "foretargeting.mp4?v=16")
+    media.poster = "static/film/" + (vertical ? "portrait.jpg?v=16" : "poster.jpg?v=16")
     if (media.getAttribute("src") !== clip) media.src = clip
     start.hidden = true
     exit.querySelector("span").textContent = "Close"
@@ -58,7 +58,7 @@
   function toggle(){ if(media.paused) play(); else media.pause() }
   function clock(n){ return Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2,"0") }
   function update(){
-    const t = media.currentTime, d = media.duration || 106.1
+    const t = media.currentTime, d = media.duration || 120.2
     if (+seek.max !== d) seek.max = d
     seek.value = t
     seek.style.setProperty("--p", 100*t/d + "%")
