@@ -44,7 +44,7 @@
     if (film.open || media.error) return
     const vertical = matchMedia("(max-aspect-ratio: 4/5)").matches
     const clip = "static/film/" + (vertical ? "portrait.mp4?v=1" : "foretargeting.mp4?v=1")
-    media.poster = "static/film/" + (vertical ? "portrait.jpg?v=25" : "poster.jpg?v=25")
+    media.poster = "static/film/" + (vertical ? "portrait.jpg?v=1" : "poster.jpg?v=1")
     if (media.getAttribute("src") !== clip) media.src = clip
     start.hidden = true
     exit.querySelector("span").textContent = "Close"
@@ -58,7 +58,7 @@
   function toggle(){ if(media.paused) play(); else media.pause() }
   function clock(n){ return Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2,"0") }
   function update(){
-    const t = media.currentTime, d = media.duration || 160.7
+    const t = media.currentTime, d = media.duration || 164.4
     if (+seek.max !== d) seek.max = d
     seek.value = t
     seek.style.setProperty("--p", 100*t/d + "%")

@@ -22,7 +22,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="static/film/film.css?v=11">
-<link rel="stylesheet" href="static/css/site.css?v=20261213e">
+<link rel="stylesheet" href="static/css/site.css?v=cursor35">
+<link rel="stylesheet" href="static/css/egovla.css?v=2">
 </head>
 <body>
 <dialog id="ft-film" aria-label="Dexterous Foretargeting from Human Videos">
@@ -40,8 +41,8 @@
       <svg viewBox="0 0 24 24" hidden aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2Z"/><path d="M16 8q3.5 4 0 8m3-11q6 7 0 14"/></svg>
       <span>Play music</span>
     </button>
-    <input id="ft-progress" aria-label="Film position" type="range" min="0" max="160.7" value="0" step="0.1">
-    <span id="ft-elapsed" class="ft-time">0:00 / 2:40</span>
+    <input id="ft-progress" aria-label="Film position" type="range" min="0" max="164.4" value="0" step="0.1">
+    <span id="ft-elapsed" class="ft-time">0:00 / 2:44</span>
     <button type="button" id="ft-exit" autofocus><span>Skip intro</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
   </div>
 </dialog>
@@ -65,6 +66,7 @@
   <a href="#retarget"><span>Retargeting</span></a>
   <a href="#robots"><span>Deployment</span></a>
   <a href="#results"><span>Results</span></a>
+  <a href="#vla"><span>Across policies</span></a>
   <a href="#target"><span>Producing BC Data</span></a>
   <a href="#limits"><span>Discussion</span></a>
   <a href="#bibtex"><span>BibTeX</span></a>
@@ -142,7 +144,7 @@
     <h3 class="gen-h contrib-h">Contributions</h3>
     <div class="contribs">
       <a class="contrib c1 reveal" href="#robots">
-        <video class="g gv" muted loop playsinline preload="none" data-auto poster="static/media/contrib_robot.jpg?v=20261124033927" src="static/media/contrib_robot.mp4?v=20261124051318" aria-label="Foretargeting on the real robot, six tasks at once: writing with a marker, apple pour, sweeping, wiping, Rubik pour and pulling a book."></video>
+        <video class="g gv" muted loop playsinline preload="none" data-auto poster="static/media/contrib_robot.jpg?v=review30" src="static/media/contrib_robot.mp4?v=review30" aria-label="Foretargeting on the real robot, six tasks at once: writing with a marker, apple pour, sweeping, wiping, Rubik pour and pulling a book."></video>
         <h4><span class="i">1</span>Force-aware deployment of human-data policies</h4>
         <p>We address a central problem in learning from humans: applying the necessary forces without observing them.</p>
       </a>
@@ -592,7 +594,7 @@
                 </div>
                 <div class="task" role="tabpanel" data-task="sweep" hidden>
                   <div class="cmp">
-                    <div class="run fore"><div class="run-h"><b>Foretargeting</b></div><div class="media" style="aspect-ratio: 16/9"><video muted loop playsinline preload="none" data-auto poster="static/media/rw_sweep_front.jpg?v=20261124033927" src="static/media/rw_sweep_front.mp4?v=20261124051318" aria-label="Foretargeting on two Franka arms with Wuji hands, the real robot: sweep."></video><span class="spd" title="played at 4x speed">4×</span></div></div>
+                    <div class="run fore"><div class="run-h"><b>Foretargeting</b></div><div class="media" style="aspect-ratio: 16/9"><video muted loop playsinline preload="none" data-auto poster="static/media/rw_sweep_front.jpg?v=review30" src="static/media/rw_sweep_front.mp4?v=review30" aria-label="Foretargeting on two Franka arms with Wuji hands, the real robot: sweep."></video><span class="spd" title="played at 4x speed">4×</span></div></div>
                     <div class="run bc"><div class="run-h"><b>BC alone</b></div><div class="media" style="aspect-ratio: 16/9"><video muted loop playsinline preload="none" data-auto poster="static/media/rw_sweep_bc.jpg?v=20261124033703" src="static/media/rw_sweep_bc.mp4?v=20261124051318" aria-label="The BC alone on the real robot: sweep."></video><span class="spd" title="played at 4x speed">4×</span></div></div>
                   </div>
                 </div>
@@ -692,6 +694,72 @@
       </div>
       <div class="dg-tasks"></div>
     </div>
+  </div>
+</section>
+
+<!-- ========================================================= EgoVLA -->
+<section class="sec" id="vla" aria-labelledby="vla-heading">
+  <div class="wrap">
+    <h2 id="vla-heading">A plug-in for existing policies</h2>
+    <p class="sum">We use Foretargeting with both our behavior cloning policies and EgoVLA, a vision-language-action policy. We keep EgoVLA’s weights fixed and adjust how the robot executes its plan.</p>
+    <figure class="vla-compare">
+      <div class="vla-tasks" role="group" aria-label="Choose a matched trial" hidden>
+        <button type="button" data-clip="mug" aria-pressed="true" data-outcome="The mug stays on its side on the left and turns upright on the right.">Flip mug</button>
+        <button type="button" data-clip="box" aria-pressed="false" data-outcome="The box stops beside the marker on the left and reaches it on the right.">Push box</button>
+        <button type="button" data-clip="saucer" aria-pressed="false" data-outcome="Only the hand on the right carries the can to the saucer.">Can on saucer</button>
+        <button type="button" data-clip="unload" aria-pressed="false" data-outcome="One can remains in the tray on the left. Both cans leave the tray on the right.">Unload cans</button>
+        <button type="button" data-clip="insert" aria-pressed="false" data-outcome="One can enters the tray on the left. Both cans enter on the right.">Insert cans</button>
+        <button type="button" data-clip="both" aria-pressed="false" data-outcome="The cans remain in the tray on the left. The robot on the right inserts and removes both.">Insert &amp; unload</button>
+      </div>
+      <div class="vla-frame">
+        <video controls muted playsinline preload="none" width="1600" height="600" src="static/media/egovla/mug.mp4" poster="static/media/egovla/mug.jpg"
+          aria-label="Flip mug. EgoVLA alone on the left and EgoVLA with Foretargeting on the right." aria-describedby="vla-outcome"></video>
+        <div class="vla-labels"><span>EgoVLA alone</span><span>EgoVLA + Foretargeting</span></div>
+      </div>
+      <div class="vla-transport" hidden>
+        <button type="button" aria-label="Play comparison" class="vla-play">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M5 3v14l12-7z"/></svg>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" hidden><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg>
+        </button>
+        <input type="range" min="0" max="13.333" step="0.033333" value="0" aria-label="Seek both runs">
+        <span class="vla-time">0:00 / 0:13</span>
+        <button class="vla-replay" type="button" aria-label="Restart comparison">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a7.1 7.1 0 1 1 .7 5M3 3v5h5"/></svg>
+        </button>
+      </div>
+      <figcaption>
+        <span id="vla-outcome" aria-live="polite">The mug stays on its side on the left and turns upright on the right.</span>
+        Selected trials in Isaac Lab with the same instruction and starting scene. Successful runs hold their last frame.
+      </figcaption>
+    </figure>
+    <details class="vla-results">
+      <summary>
+        <span class="vla-total"><b>Overall success</b><span>8 tasks · 960 matched starts</span></span>
+        <span class="vla-scores">
+          <span aria-label="EgoVLA alone, 50.83%">50.83%</span>
+          <svg width="29" height="18" viewBox="0 0 29 18" aria-hidden="true"><path d="M1 9h26m-7-7 7 7-7 7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none"/></svg>
+          <strong aria-label="EgoVLA with Foretargeting, 64.48%">64.48%</strong>
+        </span>
+        <span class="vla-expand">By task</span>
+      </summary>
+      <table>
+        <caption>Successful trials out of 120 matched starts per task with the H1 humanoid and Inspire hands.</caption>
+        <thead><tr><th scope="col">Task</th><th scope="col">EgoVLA alone</th><th scope="col">EgoVLA + Foretargeting</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Flip mug</th><td>61</td><td>88</td></tr>
+          <tr><th scope="row">Push box</th><td>84</td><td>95</td></tr>
+          <tr><th scope="row">Can on saucer</th><td>84</td><td>114</td></tr>
+          <tr><th scope="row">Unload cans</th><td>58</td><td>89</td></tr>
+          <tr><th scope="row">Insert cans</th><td>17</td><td>48</td></tr>
+          <tr><th scope="row">Insert &amp; unload</th><td>39</td><td>50</td></tr>
+          <tr><th scope="row">Pour balls</th><td>101</td><td>100</td></tr>
+          <tr><th scope="row">Sort cans</th><td>44</td><td>35</td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row">All trials</th><td>488 / 960</td><td>619 / 960</td></tr></tfoot>
+      </table>
+      <p>The six examples show starts where only Foretargeting succeeds. For insert &amp; unload, the difference across all starts was not statistically significant (p = 0.12).</p>
+    </details>
+    <p class="vla-scope"><b>Why 8 of 12 tasks?</b> Our world model predicts the motion of a single rigid object. Before the full evaluation, we excluded the four tasks that require <a href="#rigid-object">articulated objects</a>.</p>
   </div>
 </section>
 
@@ -807,7 +875,7 @@
     <div class="split" style="margin-top:20px">
       <ul class="muted" style="margin:0;padding-left:18px;line-height:1.7">
         <li><b style="color:var(--text)">Open loop.</b> We execute plans open loop, so we cannot correct our actions when the real object deviates from the forecast. Updating the forecast and retargeting from new observations is a natural next step.</li>
-        <li><b style="color:var(--text)">One rigid object.</b> Our intention simulator currently assumes a single rigid object with a known mesh on a tabletop.</li>
+        <li id="rigid-object"><b style="color:var(--text)">One rigid object.</b> Our intention simulator assumes a single rigid object with a known mesh on a tabletop. It cannot model the sliding joints or hinges needed for four EgoVLA tasks (Open Drawer, Close Drawer, Open Laptop, and Stack Can into Drawer).</li>
       </ul>
       <ul class="muted" style="margin:0;padding-left:18px;line-height:1.7">
         <li><b style="color:var(--text)">Tracked, not motion capture.</b> We train and evaluate our intention simulator using tracked object poses rather than motion-capture measurements.</li>
@@ -842,7 +910,7 @@
 <script src="static/js/fit.js?v=20261213b"></script>
 <script src="static/js/common.js?v=20261110211323"></script>
 <script src="static/js/hero.js?v=20261120223637"></script>
-<script src="static/js/herodeck.js?v=20261213t"></script>
+<script src="static/js/herodeck.js?v=cursor35"></script>
 <script src="static/js/clay.js?v=20261124041315"></script>
 <script src="static/js/miniglobe.js?v=20261118010001"></script>
 <script src="static/js/datacloud.js?v=20261118003001"></script>
@@ -913,7 +981,8 @@ document.querySelectorAll(".runs.views").forEach(function (g) {
 </script>
 <script src="static/js/handson.js?v=20261124041321"></script>
 <script src="static/js/overview.js?v=20261121025231"></script>
-<script src="static/js/deployglobe.js?v=20261124032048"></script>
+<script src="static/js/deployglobe.js?v=review30"></script>
+<script src="static/js/egovla.js?v=2"></script>
 <script src="static/js/page.js?v=paper2"></script>
 <script>
 // tabbed stages (.rt-tabs: retargeting's three parts, the BC's two): one part shows and runs at a time; the stage keeps

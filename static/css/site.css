@@ -2318,23 +2318,24 @@ a[data-soon] { position: relative; cursor: pointer; }
 .deck { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .deck-card { --b: 2.5px; --o: .8; position: absolute; left: var(--x); top: var(--y); width: clamp(140px, 22%, 270px); aspect-ratio: 56 / 40;
   padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent;
-  transform: translate(-50%, -50%) scale(var(--s, 1)); opacity: 0; filter: blur(var(--b)) saturate(.85);
-  transition: opacity .7s ease, filter .45s ease, transform .55s cubic-bezier(.2,.8,.2,1);
+  transform: translate(-50%, -50%) scale(var(--s, 1)); opacity: 0;
+  transition: opacity .7s ease, transform .55s cubic-bezier(.2,.8,.2,1);
   animation: deck-float 8s ease-in-out infinite; animation-delay: var(--d, 0s); }
 .deck-card[data-depth="2"] { --b: 4px; --o: .62; }
 .deck-card[data-depth="3"] { --b: 5.5px; --o: .48; }
 .deck-card[data-depth="4"] { --b: 7px; --o: .36; }
-.deck-card.in { opacity: var(--o); }
-.deck-card img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
+.deck-card.in { opacity: 1; }
+.deck-card img { opacity: var(--o); filter: blur(var(--b)) saturate(.85);
+  transition: filter .45s ease, opacity .45s ease; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
 .deck-name { position: absolute; left: 50%; bottom: -4px; transform: translate(-50%, 4px); white-space: nowrap; font-size: 12.5px; font-weight: 600;
   color: var(--text); background: rgba(255,255,255,.88); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px;
   opacity: 0; transition: opacity .3s, transform .3s; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
-.deck-card:hover, .deck-card:focus-visible { --b: 0px; opacity: 1; transform: translate(-50%, -50%) scale(calc(var(--s, 1) * 1.08)); z-index: 3; outline: none; }
+.deck-card:hover, .deck-card:focus-visible { --b: 0px; --o: 1; transform: translate(-50%, -50%) scale(calc(var(--s, 1) * 1.08)); z-index: 3; outline: none; }
 .deck-card:hover .deck-name, .deck-card:focus-visible .deck-name { opacity: 1; transform: translate(-50%, 0); }
 .deck-card.gone { opacity: 0 !important; pointer-events: none; transform: translate(-50%, -50%) scale(calc(var(--s, 1) * .6)); }
-.deck-card.fly { --b: 0px; opacity: 0 !important; z-index: 4; pointer-events: none;
+.deck-card.fly { --b: 0px; --o: 1; opacity: 0 !important; z-index: 4; pointer-events: none;
   transform: translate(calc(-50% + var(--fly-x)), calc(-50% + var(--fly-y))) scale(2.4);
-  transition: transform .52s cubic-bezier(.3,.1,.2,1), opacity .52s ease-in, filter .3s; }
+  transition: transform .52s cubic-bezier(.3,.1,.2,1), opacity .52s ease-in; }
 .stage3d.ready.swap canvas { opacity: 0; transition-duration: .42s; }
 @keyframes deck-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
 @media (prefers-reduced-motion: reduce) { .deck-card { animation: none; } }
@@ -2379,3 +2380,38 @@ a[data-soon] { position: relative; cursor: pointer; }
   #tldr.sec { padding-bottom: 60px; }
 }
 @media (min-width: 761px) { section#bibtex.sec { min-height: 0; } }   /* the last, short section: no screen of air above it */
+
+/* The cursor follows its own card. Only the image is softened with depth. */
+.stage3d { display: grid; grid-template-rows: minmax(0, 1fr) auto; scroll-margin-top: calc(var(--bar) + 20px); }
+.stage3d .deck { position: relative; grid-row: 1; container-type: size; }
+.stage3d .stage-bar { position: relative; grid-row: 2; }
+.deck-card { width: min(22%, 60cqh); }
+.deck-card[data-depth="2"] { --b: 3px; --o: .68; }
+.deck-card[data-depth="2"]:is(:hover, :focus-visible, .fly) { --b: 0px; --o: 1; }
+.deck-card::after {
+  content: "";
+  position: absolute;
+  left: 61%; top: 56%;
+  width: 13px; aspect-ratio: 13 / 22;
+  background: url("../brand/pixel-pointer.svg") center / contain no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 1px rgb(10 22 42 / .18));
+  pointer-events: none;
+  transition: opacity .18s ease;
+  animation: demo-pointer 4.8s ease-in-out infinite;
+  animation-delay: calc(-1.5 * var(--d, 0s));
+}
+.deck-card:hover::after, .deck-card:focus-visible::after,
+.deck-card.gone::after, .deck-card.fly::after { opacity: 0; }
+@keyframes demo-pointer {
+  0%, 100% { transform: translate(1px, 2px); }
+  38% { transform: translate(-3px, -3px); }
+  64% { transform: translate(-1px, -2px); }
+}
+@media (max-width: 760px) {
+  .deck-card { width: min(24%, 59cqh); }
+  .deck-card::after { width: 11px; left: 59%; top: 54%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck-card::after { animation: none; }
+}

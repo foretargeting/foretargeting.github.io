@@ -462,9 +462,9 @@
   }
   // the cards wait around the stage at different depths: nearer ones bigger and sharper
   const SLOTS = [
-    { x: 11, y: 30, s: 1, z: 1 }, { x: 89, y: 30, s: 1, z: 1 },
-    { x: 18, y: 76, s: 0.78, z: 2 }, { x: 82, y: 76, s: 0.78, z: 2 },
-    { x: 28, y: 6, s: 0.6, z: 3 }, { x: 72, y: 6, s: 0.6, z: 3 }
+    { x: 15, y: 20, s: 1, z: 1 }, { x: 85, y: 26, s: 1, z: 1 },
+    { x: 16, y: 83, s: 0.8, z: 2 }, { x: 84, y: 74, s: 0.8, z: 2 },
+    { x: 10, y: 53, s: 0.8, z: 2 }
   ];
   function layout() {
     const back = order.filter(k => k !== front && cards[k]);
@@ -537,6 +537,7 @@
     takes
   };
 
+  // Leave room for the side thumbnails on narrow phones.
   const PHONE_BACK = 1.36;
   function place(cam, take, a, e, back) {
     const dist = take.radius / Math.sin((cam.fov * Math.PI / 180) / 2) * back * (canvas.clientWidth <= 640 ? 1 : take.zoom);
@@ -574,7 +575,7 @@
     aheadMat.opacity = (tc < cur.end ? 0.95 : 0) * fade;
     if (ui.key && slot) ui.key.textContent = cur.whatOf(slot);
     const a = cur.az + dragAz + (reduced ? 0 : 0.18 * Math.sin(s * 0.19)), e = cur.el + dragEl;
-    place(camera, cur, a, e, camera.aspect < 1.1 ? (canvas.clientWidth <= 640 ? PHONE_BACK : 1.6) : 0.98);
+    place(camera, cur, a, e, camera.aspect < 1.1 ? (canvas.clientWidth <= 640 ? Math.max(PHONE_BACK, 1.56 / camera.aspect) : 1.6) : 0.98);
     renderer.render(scene, camera);
   }
   function frame(now) {

@@ -79,7 +79,7 @@
       g.position.copy(d).multiplyScalar(R0 + 0.0035); g.lookAt(d.clone().multiplyScalar(2 * R0));
       const sim = c.kind === "sim";
       const back = new T.Mesh(sim ? frameS : frame, new T.MeshBasicMaterial({ color: FRAME[c.kind] }));
-      const poster = loader.load(c.src + ".jpg"); poster.encoding = T.sRGBEncoding; if (sim) third(poster);
+      const poster = loader.load(c.src + ".jpg" + (c.task === "sweep" ? "?v=review30" : "")); poster.encoding = T.sRGBEncoding; if (sim) third(poster);
       const mat = new T.MeshBasicMaterial({ map: poster, toneMapped: false });
       const pic = new T.Mesh(sim ? faceS : face, mat); pic.position.z = 0.0008;
       g.add(back, pic); spin.add(g);
@@ -203,7 +203,7 @@
     for (const w of wins) {
       if (want.has(w) && !w.playing) {
         w.playing = true;
-        if (!w.v.src) { w.v.src = w.c.src + ".mp4"; w.v.addEventListener("playing", () => { if (!w.tex) { w.tex = new T.VideoTexture(w.v); w.tex.encoding = T.sRGBEncoding;  } w.mat.map = w.tex; w.mat.needsUpdate = true; }); }
+        if (!w.v.src) { w.v.src = w.c.src + ".mp4" + (w.c.task === "sweep" ? "?v=review30" : ""); w.v.addEventListener("playing", () => { if (!w.tex) { w.tex = new T.VideoTexture(w.v); w.tex.encoding = T.sRGBEncoding;  } w.mat.map = w.tex; w.mat.needsUpdate = true; }); }
         w.v.play().catch(() => {});
       } else if (!want.has(w) && w.playing) { w.playing = false; w.v.pause(); }
     }
