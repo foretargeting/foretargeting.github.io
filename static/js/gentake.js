@@ -68,8 +68,12 @@ window.FTGenTake = (function () {
       });
       return nc;
     }
-    return { N, FPS, dur: (N - 1) / FPS, modes, modeIx, valid, height, event: meta.event, show,
-             center: new T.Vector3(0.1, 0.02, 0.06), radius: 0.3 };
+    function focusGrip(onlyGrip) {
+      objs.forEach((obj, i) => { obj.visible = !onlyGrip || ["cube", "left"].includes(meta.parts[i].side); });
+    }
+    const cube = objs[meta.parts.findIndex(part => part.side === "cube")];
+    return { N, FPS, dur: (N - 1) / FPS, modes, modeIx, valid, height, event: meta.event, show, focusGrip, cube,
+             center: new T.Vector3(0.13, -0.075, 0.135), radius: 0.28 };
   }
   return { load: () => C.load("gentake"), build, WHY };
 })();
@@ -79,13 +83,27 @@ window.FTGenTake = (function () {
   const fig = document.getElementById("genTake");
   if (!fig || !window.FTGenTake) return;
   const C = Clay, T = THREE, G = FTGenTake, WHY = G.WHY;
-  const canvas = fig.querySelector(".gt-stage canvas");
-  const S = C.stage(canvas, { az: 2.55, el: 0.5, fit: 0.9 });
+  const stage = fig.querySelector(".gt-stage"), canvas = stage.querySelector("canvas");
+  const dialog = fig.closest("dialog"), mini = document.querySelector("#bcOpen .ow-mini");
+  // The card and the full replay share one WebGL context. Follow the canvas as it moves.
+  const S = C.stage(canvas, { host: canvas, az: 2.55, el: 0.5, fit: 0.9 });
 
   G.load().then(data => {
     const tk = G.build(S.root, data), { N, FPS, modes, modeIx, valid, height } = tk;
-    const phone = innerWidth <= 640;   // phones: closer and aimed a little higher, the small stage was mostly empty
-    S.frameOn(phone ? tk.center.clone().add(new T.Vector3(0, 0, 0.06)) : tk.center, tk.radius * (phone ? 0.8 : 1), 0);
+    function placeReplay() {
+      const preview = !dialog.open;
+      (preview ? mini : stage).prepend(canvas);
+      tk.focusGrip(preview);
+      S.view.dragAz = S.view.dragEl = 0;
+      if (preview) {
+        S.frameOn(new T.Vector3(0.143, 0.01, 0.1), 0.085, 0);
+      } else {
+        S.frameOn(tk.center, tk.radius, 0);
+      }
+      S.resize();
+    }
+    new MutationObserver(placeReplay).observe(dialog, { attributeFilter: ["open"] });
+    placeReplay();
 
     // ---- side panel and timeline
     const $ = s => fig.querySelector(s);
@@ -160,6 +178,14 @@ window.FTGenTake = (function () {
       if (cursor) { cursor.setAttribute("x1", X(i / FPS)); cursor.setAttribute("x2", X(i / FPS)); }
     }
     S.loop((tt, dt) => {
+      if (!dialog.open) {
+        // Loop the successful second grasp without advancing the interactive replay.
+        const frame = FT.reduced ? 222 : Math.round(213 + 13 * Math.sin(tt * 1.6));
+        tk.show(frame);
+        const p = tk.cube.position;
+        S.view.center.set(p.x - 0.02, 0.087 + 0.67 * (p.z - height[0]), -p.y - 0.008);
+        return;
+      }
       if (playing && !scrub) { t += dt; if (t > dur + 1.2) t = 0; }
       show(Math.min(t, dur) * FPS);
     });

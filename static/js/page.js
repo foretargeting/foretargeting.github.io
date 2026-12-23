@@ -375,25 +375,42 @@
     }
     show(0);
   });
-  // the deployment's results beside the globe: real robot or simulation
+  // Switch between real and simulated trials in the detailed results.
   document.querySelectorAll(".dg-seg").forEach(seg => {
     const side = seg.closest(".dg-side"), bs = [...seg.querySelectorAll("button")];
-    const tb = side.closest(".dg-wrap") && side.closest(".dg-wrap").querySelector(".dg-tasks");
-    const show = k => { bs.forEach(b => b.classList.toggle("on", b.dataset.r === k)); side.dataset.r = k; if (tb) tb.dataset.r = k; if (window.FTFit) requestAnimationFrame(window.FTFit); };
+    const show = k => {
+      bs.forEach(b => {
+        b.classList.toggle("on", b.dataset.r === k);
+        b.setAttribute("aria-pressed", b.dataset.r === k);
+      });
+      side.dataset.r = k;
+      if (window.FTFit) requestAnimationFrame(window.FTFit);
+    };
     bs.forEach(b => b.addEventListener("click", () => show(b.dataset.r)));
     show("real");
   });
 
   document.querySelectorAll(".fc-vid video").forEach(v => v.addEventListener("loadedmetadata", () => { if (window.FTFit) window.FTFit(); }, { once: true }));
-  // the live demo: Irmak's keyboard simulator in a frame, loaded when the section comes near; a clip on touch screens
+  // Touch users can run the same model with the on-screen controls or watch the lighter video.
   const simBox = document.getElementById("liveDemo");
   if (simBox) {
     const frame = simBox.querySelector("iframe"), clip = simBox.querySelector(".sim-touch");
-    if (matchMedia("(hover: none) and (pointer: coarse)").matches) { frame.remove(); clip.hidden = false; }
-    else {
-      new IntersectionObserver(es => { if (es[0].isIntersecting && !frame.src) frame.src = frame.dataset.src; }, { rootMargin: "600px 0px" }).observe(simBox);
-      new IntersectionObserver(es => { if (!es[0].isIntersecting && frame.contentWindow) frame.contentWindow.postMessage({ sim: "pause" }, location.origin); }).observe(simBox);
+    const pause = () => frame.contentWindow?.postMessage({ sim: "pause" }, location.origin);
+    if (matchMedia("(hover: none) and (pointer: coarse)").matches) {
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "sim-toggle";
+      toggle.textContent = "Watch an example";
+      toggle.onclick = () => {
+        if (clip.hidden) pause(); else clip.querySelector("video").pause();
+        frame.hidden = !frame.hidden;
+        clip.hidden = !clip.hidden;
+        toggle.textContent = clip.hidden ? "Watch an example" : "Try the simulator";
+      };
+      simBox.prepend(toggle);
     }
+    new IntersectionObserver(es => { if (es[0].isIntersecting && !frame.src) frame.src = frame.dataset.src; }, { rootMargin: "600px 0px" }).observe(simBox);
+    new IntersectionObserver(es => { if (!es[0].isIntersecting) pause(); }).observe(simBox);
   }
 
   // the forecasts: one recording at a time under the same three-model video
@@ -439,22 +456,33 @@
   }
   document.querySelectorAll(".rates").forEach(box => {
     const table = box.querySelector("table"), tb = table && table.querySelector("tbody"); if (!tb) return;
-    const avg = tb.querySelector("tr.avg"), heads = [...table.querySelectorAll("thead tr:last-child th")].map(th => (th.querySelector(".hl") || th).textContent.trim());
+    const heads = [...table.querySelectorAll("thead tr:last-child th")].map(th => (th.querySelector(".hl") || th).textContent.trim());
     const tasks = [...tb.querySelectorAll("tr:not(.avg)")];
     let groups;
-    if (box.classList.contains("sim")) {          // two hands, three methods each: the mean over the tasks
-      const cells = [...avg.querySelectorAll("td")].map(td => pct(td.textContent)), names = heads.filter(h => h !== "Task");
+    if (box.classList.contains("sim")) {          // two hands, three methods each, pooled over all trials
+      const cells = [...tb.querySelectorAll("tr.avg:last-child td")].map(td => pct(td.textContent)), names = heads.filter(h => h !== "Task");
       const grp = [...table.querySelectorAll("thead th.grp")].map(th => th.textContent.trim());
-      groups = grp.map((title, gi) => ({ title: title + ", mean over the " + tasks.length + " tasks", rows: [0, 1, 2].map(j => {
+      groups = grp.map((title, gi) => ({ title: title + " · 1,001 trials across " + tasks.length + " tasks", rows: [0, 1, 2].map(j => {
         const k = gi * 3 + j, n = names[k] || "";
-        return { label: n.replace(" (oracle)", "").replace("State BC + Foretargeting", "State BC + Foretargeting"), note: /oracle/i.test(n) ? "oracle: trained on actions human data lacks" : "", v: cells[k], ours: /Foretargeting/.test(n), oracle: /oracle/i.test(n) };
+        return { label: n.replace(" (oracle)", ""), note: /oracle/i.test(n) ? "oracle: trained on actions human data lacks" : "", v: cells[k], ours: /Foretargeting/.test(n), oracle: /oracle/i.test(n) };
       }).sort((x, y) => (y.v || 0) - (x.v || 0)) }));
-    } else {                                     // methods x three stages: the mean over the tasks each method ran
-      const methods = heads.slice(1), cols = [...avg.querySelectorAll("td")];
+    } else {                                     // three stages per method, pooled over the tasks it ran
+      const methods = heads.slice(1);
       const ran = methods.map((_, m) => tasks.filter(tr => tr.querySelectorAll("td")[m].querySelector(".v")).length);
       groups = null;                              // one row per method, its three stages side by side
       const rows = methods.map((name, m) => ({ label: name, note: ran[m] + (ran[m] === 1 ? " task" : " tasks"), ours: /Foretargeting/.test(name),
-        v: [0, 1, 2].map(st => { const v = cols[m].querySelectorAll(".st .v")[st]; return v ? 100 * parseFloat(v.textContent) / 20 : null; }) }))
+        v: [0, 1, 2].map(st => {
+          // Pool exact counts rather than scaling rounded task averages.
+          let successes = 0, total = 0;
+          for (const tr of tasks) {
+            const v = tr.querySelectorAll("td")[m].querySelectorAll(".st .v")[st];
+            if (!v) continue;
+            const [n, d] = v.textContent.split("/").map(Number);
+            if (d > 0) { successes += n; total += d; }
+          }
+          return total ? 100 * successes / total : null;
+        })
+      }))
         .sort((x, y) => (y.ours - x.ours) || ((y.v[0] || 0) - (x.v[0] || 0)));
       box._stages = rows;
     }
@@ -471,34 +499,103 @@
     });
   });
 
-  // ---------------------------------------------------------------- every task's clip, small and side by side, under the results
+  // ---------------------------------------------------------------- trial galleries
+  const bcDialog = document.getElementById("target");
+  const bcOpen = document.getElementById("bcOpen");
+  let cardTop;
+  function showBC() {
+    cardTop = bcOpen.getBoundingClientRect().top;
+    bcDialog.showModal();
+    bcDialog.scrollTop = 0;
+    window.dispatchEvent(new Event("resize"));
+  }
+  bcOpen.addEventListener("click", showBC);
+  bcDialog.querySelector(".ow-x").addEventListener("click", () => bcDialog.close());
+  bcDialog.addEventListener("click", e => {
+    if (e.target !== bcDialog) return;
+    const r = bcDialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) bcDialog.close();
+  });
+  bcDialog.addEventListener("close", () => {
+    if (location.hash === "#target") history.replaceState(null, "", "#robots");
+    bcOpen.focus({ preventScroll: true });
+    // Earlier 3D sections can resize while the dialog is open. Keep the card in place.
+    const drift = bcOpen.getBoundingClientRect().top - cardTop;
+    if (Math.abs(drift) > 1) window.scrollBy({ top: drift, behavior: "instant" });
+  });
+  // Keep links to the former standalone section working.
+  function openLinkedBC() {
+    if (location.hash !== "#target" || bcDialog.open) return;
+    document.getElementById("robots").scrollIntoView({ behavior: "instant" });
+    showBC();
+  }
+  window.addEventListener("load", openLinkedBC);
+  window.addEventListener("hashchange", openLinkedBC);
+
   (function () {
-    const box = document.querySelector("#results .dg-tasks"), pop = document.getElementById("dgPop");
+    const box = document.getElementById("task-gallery"), pop = document.getElementById("dgPop");
     if (!box || !pop) return;
     const realSel = pop.querySelector(".dg-real .simg-pick select"), simSel = pop.querySelector("#simGallery .simg-pick select");
     const tile = (kind, task, label, src, poster) => `<button type="button" class="vt ${kind}${src ? "" : " none"}" data-kind="${kind}" data-task="${task}">` +
-      (src ? `<video muted loop playsinline preload="none" poster="${poster}" data-src="${src}"></video>` : `<span class="vt-ph">video soon</span>`) +
+      (src ? `<video aria-hidden="true" muted loop playsinline preload="none" poster="${poster}" data-src="${src}"></video>` : `<span class="vt-ph">video soon</span>`) +
       `<span class="vt-l">${label}</span></button>`;
     const real = realSel ? [...realSel.options].map(o => {
       const v = pop.querySelector(`.dg-real .task[data-task="${o.value}"] .run.fore video`), src = v && (v.getAttribute("src") || v.dataset.src);
       return tile("real", o.value, o.textContent.trim(), src, v ? v.getAttribute("poster") || "" : "");
     }).join("") : "";
-    const sim = simSel ? [...simSel.options].map(o => tile("sim", o.value, o.textContent.trim(), `static/media/sim/${o.value}_wuji_fore.mp4`, `static/media/sim/${o.value}_wuji_fore.jpg`)).join("") : "";
-    box.innerHTML = `<div class="vg real"><div class="vg-k">Foretargeting on the real robot, one trial per task, 4×. Click one for its other views and BC.</div><div class="vg-g">${real}</div></div>` +
-      `<div class="vg sim"><div class="vg-k">Foretargeting on Wuji Hand 2.2 in simulation. Click one for the baselines and the human hand.</div><div class="vg-g">${sim}</div></div>`;
-    const vids = [...box.querySelectorAll("video")];
-    const io = new IntersectionObserver(es => es.forEach(e => {
-      const v = e.target;
-      if (e.isIntersecting && v.offsetParent) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause();
-    }), { threshold: 0.2 });
+    const sim = simSel ? [...simSel.options].map(o => tile("sim", o.value, o.textContent.trim(), `static/story/best12/${o.value}.mp4`, `static/story/best12/${o.value}.jpg`)).join("") : "";
+
+    box.querySelector(".vg.sim").innerHTML = '<div class="vg-g">' + sim + '</div>';
+    box.querySelector(".real-picks").innerHTML = real;
+    const vids = box.querySelectorAll("video");
+    // Pause the task videos behind either dialog, then resume just the visible tiles.
+    const visible = new Set();
+    function updateTile(v) {
+      if (bcDialog.open || !pop.hidden || FT.reduced || !visible.has(v)) {
+        v.pause();
+        return;
+      }
+      if (!v.src) v.src = v.dataset.src;
+      v.play().catch(() => {});
+    }
+    const io = new IntersectionObserver(entries => {
+      for (const {target: v, isIntersecting} of entries) {
+        if (isIntersecting) visible.add(v); else visible.delete(v);
+        updateTile(v);
+      }
+    }, { threshold: 0.2 });
+    const dialogs = new MutationObserver(() => visible.forEach(updateTile));
+    dialogs.observe(pop, { attributeFilter: ["hidden"] });
+    dialogs.observe(bcDialog, { attributeFilter: ["open"] });
     vids.forEach(v => io.observe(v));
-    // the toggle above shows one grid: re-check which clips play
-    new MutationObserver(() => vids.forEach(v => { io.unobserve(v); io.observe(v); })).observe(box, { attributes: true, attributeFilter: ["data-r"] });
     box.addEventListener("click", e => {
       const b = e.target.closest(".vt"); if (!b || b.classList.contains("none")) return;
       if (window.FTDeployOpen) window.FTDeployOpen({ kind: b.dataset.kind, task: b.dataset.task, hand: "wuji" });
     });
   })();
+
+  // A narrow screen shares one stage between the globe and the list of trials.
+  const gallerySwitch = document.querySelector(".gallery-switch");
+  gallerySwitch.addEventListener("click", () => {
+    const grid = gallerySwitch.getAttribute("aria-expanded") !== "true";
+    gallerySwitch.setAttribute("aria-expanded", grid);
+    gallerySwitch.textContent = grid ? "Show globe" : "Show task grid";
+    if (!grid) window.dispatchEvent(new Event("resize"));
+  });
+
+  for (const choice of document.querySelectorAll("[data-score]")) {
+    choice.addEventListener("click", () => {
+      const key = choice.dataset.score;
+      const vla = key === "vla";
+      const detail = document.querySelector(vla ? ".vla-results" : "#results .explore");
+      detail.open = true;
+      if (!vla) document.querySelector('.dg-seg [data-r="' + key + '"]').click();
+      requestAnimationFrame(() => {
+        const top = window.scrollY + detail.getBoundingClientRect().top - nav.offsetHeight - 10;
+        window.scrollTo({ top, behavior: FT.reduced ? "instant" : "smooth" });
+      });
+    });
+  }
 
   // ---------------------------------------------------------------- Show dated announcements only on activation
   document.querySelectorAll("a[data-soon]").forEach(a => {

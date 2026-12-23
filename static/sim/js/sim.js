@@ -29,24 +29,24 @@
   const startBtn = $("#start"), progress = $("#progress"), pauseBtn = $("#pause");
   const SIDES = ["left", "right"], COLORS = { left: 0x4f9bea, right: 0xea7fae };
   const KEYS = {
-    left: { fwd: "KeyW", back: "KeyS", l: "KeyA", r: "KeyD", down: "KeyQ", up: "KeyE", rollN: "KeyZ", rollP: "KeyX", yawP: "KeyC", yawN: "KeyV", open: "KeyR", close: "KeyF" },
-    right: { fwd: "KeyU", back: "KeyJ", l: "KeyH", r: "KeyK", down: "KeyY", up: "KeyI", rollN: "KeyB", rollP: "KeyN", yawP: "KeyM", yawN: "Comma", open: "KeyO", close: "KeyL" }
+    left: { fwd: "KeyW", back: "KeyS", l: "KeyA", r: "KeyD", down: "KeyQ", up: "KeyE", rollN: "KeyZ", rollP: "KeyX", yawP: "KeyC", yawN: "KeyV", pitchN: "KeyT", pitchP: "KeyG", open: "KeyR", close: "KeyF" },
+    right: { fwd: "KeyU", back: "KeyJ", l: "KeyH", r: "KeyK", down: "KeyY", up: "KeyI", rollN: "KeyB", rollP: "KeyN", yawP: "KeyM", yawN: "Comma", pitchN: "KeyP", pitchP: "Semicolon", open: "KeyO", close: "KeyL" }
   };
   // the two key blocks as they sit on a keyboard, with what each key does: shown on the stage when "Show the keys" is on
   const CAST = {
     left: [["KeyQ", "Q", "lower"], ["KeyW", "W", "forward"], ["KeyE", "E", "raise"], ["KeyR", "R", "open"], ["KeyA", "A", "left"], ["KeyS", "S", "back"], ["KeyD", "D", "right"], ["KeyF", "F", "close"],
-      ["KeyZ", "Z", "roll"], ["KeyX", "X", "roll"], ["KeyC", "C", "turn"], ["KeyV", "V", "turn"]],
+      ["KeyZ", "Z", "roll"], ["KeyX", "X", "roll"], ["KeyC", "C", "turn"], ["KeyV", "V", "turn"], ["KeyT", "T", "tilt"], ["KeyG", "G", "tilt"]],
     right: [["KeyY", "Y", "lower"], ["KeyU", "U", "forward"], ["KeyI", "I", "raise"], ["KeyO", "O", "open"], ["KeyH", "H", "left"], ["KeyJ", "J", "back"], ["KeyK", "K", "right"], ["KeyL", "L", "close"],
-      ["KeyB", "B", "roll"], ["KeyN", "N", "roll"], ["KeyM", "M", "turn"], ["Comma", ",", "turn"]]
+      ["KeyB", "B", "roll"], ["KeyN", "N", "roll"], ["KeyM", "M", "turn"], ["Comma", ",", "turn"], ["KeyP", "P", "tilt"], ["Semicolon", ";", "tilt"]]
   };
-  const USED = new Set(SIDES.flatMap(s => Object.values(KEYS[s])).concat(["Space", "Backspace"]));
+  const USED = new Set(SIDES.flatMap(s => Object.values(KEYS[s])).concat(["Space", "Backspace", "Digit1", "Digit2"]));
   const MOVE = 0.28, LIFT = 0.22, TURN = 1.6, GRASP_S = 0.5;      // m/s, m/s, rad/s, seconds from open to closed
   // finger of each of the 15 joints, i.e. of capsule bodies 1..15 (MANO order: index, middle, pinky, ring, thumb)
   const FINGER = [1, 1, 1, 2, 2, 2, 4, 4, 4, 3, 3, 3, 0, 0, 0];
   const HOLD = 0.6;                                               // closure at which the hand is the one that carried the cube
   const tune = { press: 0.009, min: 0.5 };                        // m a finger sinks into the object before it stops; closure before contact counts
   const SKIN = 0.002;                                             // m: a capsule touches this far from the object's points (plus their spacing)
-  const VIEW = { az: 0, el: 0.798, dist: 1.09 };                  // the operator's view, over the shoulder
+  const VIEW = { az: .13, el: .58, dist: .86 };                  // the operator's view, over the shoulder
 
   let info, buf, session = null, running = false, paused = false, busy = false, epoch = 0, mode = "keys";
   let renderer, scene, camera, rootG, objMesh, obj = null, points = null, rest = null, DT = 0.1, reach = 0, virtual = false;
@@ -70,7 +70,6 @@
 
   function build() {
     renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -112,6 +111,7 @@
         ctl: { p: new T.Vector3(), q: new T.Quaternion(), gs: [0, 0, 0, 0, 0], f: Array.from({ length: 15 }, () => new T.Quaternion()) },
         now: M.state(), drawn: M.state()
       };
+      h.axes.pitch = new T.Vector3().crossVectors(h.axes.dir, h.axes.normal).normalize();
       h.ghost.group.traverse(o => { o.castShadow = false; });
       // where the recorded hand held its cube: a dot at that point and a ring under it on the desk
       const mark = new T.MeshBasicMaterial({ color: COLORS[side], transparent: true, opacity: 0.85, depthWrite: false });
@@ -126,23 +126,42 @@
     $("#groups").querySelectorAll("button").forEach(b => b.addEventListener("click", () => showGroup(b.dataset.group)));
     $("#ckpt").textContent = info.model.checkpoint;
     showGroup("heldout");
-    setObject(info.objects.findIndex(o => o.group === "heldout"));
+    setObject(info.objects.findIndex(o => o.name === "aria-book"));
     homeHands();
     reset();
     bindInput();
+    bindGuide();
     window.addEventListener("resize", resize);
+    new ResizeObserver(resize).observe(stage);
     resize();
     app.classList.add("ready");
     requestAnimationFrame(frame);
   }
 
+  function showObjects(open) {
+    $("#chooseObject").setAttribute("aria-expanded", String(open));
+    $("#objectPanel").hidden = !open;
+    $("#keysPanel").hidden = open || mode !== "keys";
+    for (const button of [$("#controlsTab"), $("#objectsTab")]) {
+      const selected = button.id === (open ? "objectsTab" : "controlsTab");
+      button.classList.toggle("on", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    }
+    $(".panel-body").scrollTop = 0;
+  }
+
   function showGroup(group) {
-    $("#groups").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.group === group));
+    $("#groups").querySelectorAll("button").forEach(b => {
+      b.classList.toggle("on", b.dataset.group === group);
+      b.setAttribute("aria-selected", String(b.dataset.group === group));
+    });
     $("#objects").innerHTML = info.objects.map((o, i) => o.group !== group ? "" :
-      `<button type="button" data-i="${i}"${obj === o ? ' class="on"' : ""}>${o.label}<small>${o.kind === "sim" ? "sim" : "scan"}</small></button>`).join("");
+      `<button type="button" data-i="${i}" aria-pressed="${obj === o}"${obj === o ? ' class="on"' : ""}>${o.label}<small>${o.kind === "sim" ? "sim" : "scan"}</small></button>`).join("");
     $("#objects").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
       setObject(+b.dataset.i);
-      reset(`${obj.label}: ${obj.group === "heldout" ? "never seen in training" : "a training object"}`);
+      showObjects(false);
+      if (mode === "keys") homeHands();
+      reset();
       if (running) canvas.focus({ preventScroll: true });
     }));
   }
@@ -167,7 +186,11 @@
     g.computeVertexNormals();
     objMesh.geometry.dispose();
     objMesh.geometry = g;
-    $("#objects").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.i === i));
+    $("#objectName").textContent = obj.label;
+    $("#objects").querySelectorAll("button").forEach(b => {
+      b.classList.toggle("on", +b.dataset.i === i);
+      b.setAttribute("aria-pressed", String(+b.dataset.i === i));
+    });
   }
 
   // ---------------------------------------------------------------- hands
@@ -181,7 +204,7 @@
     }
   }
   const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
-  const graspText = h => (h.squeeze ? "squeezing" : h.holds ? "holding" : Math.round(mean(h.ctl.gs) * 100) + "%");
+
 
   // is finger k of hand h on the object? Its capsules, taken into the object's frame (the newest committed pose),
   // against the object's 512 points
@@ -226,7 +249,11 @@
       const roll = on(k.rollP) - on(k.rollN), yaw = on(k.yawP) - on(k.yawN);
       if (roll) c.q.multiply(qt.setFromAxisAngle(h.axes.dir, roll * TURN * slow * dt));
       if (yaw) c.q.multiply(qt.setFromAxisAngle(h.axes.normal, yaw * TURN * slow * dt));
-      if (roll || yaw) c.q.normalize();
+      const pitch = on(k.pitchP) - on(k.pitchN);
+      if (pitch) c.q.multiply(qt.setFromAxisAngle(h.axes.pitch, pitch * TURN * slow * dt));
+      if (roll || yaw || pitch) c.q.normalize();
+      // A previous closure is not evidence that contact is still present.
+      if (h.holds && !on(k.close) && !(touching(h, 0) && [1, 2, 3, 4].some(f => touching(h, f)))) h.holds = false;
       const dg = (on(k.close) - on(k.open)) * dt / GRASP_S * slow;
       if (dg < 0) { h.holds = false; for (let f = 0; f < 5; f++) c.gs[f] = clamp(c.gs[f] + dg, 0, 1); }
       if (dg > 0 && h.squeeze) for (let f = 0; f < 5; f++) c.gs[f] = clamp(c.gs[f] + dg, 0, 1);
@@ -267,6 +294,11 @@
 
   function reset(note) {
     epoch++;
+    action = null;
+    outcome = "";
+    messageUntil = 0;
+    clearInput();
+    group = Object.keys(pickup.plan(H, pickup.bounds(points, rest), info.desk.top));
     committed = [rest, rest, rest];
     for (const side of SIDES) solveNow(H[side]);
     const s = snapshot();
@@ -283,21 +315,185 @@
     shown = prevShown = { pose, s: shown.s };
   }
 
+  // Guided moves are sampled on the same clock as the model, including on
+  // slower devices. They change only the hands, never the predicted pose.
+  const pickup = window.ManoPickup;
+  const pickBtn = $("#pick"), releaseBtn = $("#release"), help = $("#help"), timing = $("#timing");
+  const directions = [...document.querySelectorAll("[data-move]")];
+  const arrows = new Set(directions.map(b => b.dataset.move));
+  let action = null, group = SIDES, outcome = "", pressed = null;
+  const liftHeight = () => shown.pose[11] - rest[11];
+
+  // The centre can rise when an object tips on one edge. Use its lowest
+  // sampled surface point to report whether it is clear of the desk.
+  let measuredPose, clearance;
+  function gapAboveDesk() {
+    if (measuredPose !== shown.pose) {
+      measuredPose = shown.pose;
+      clearance = Math.max(0, pickup.bounds(points, measuredPose).min[2] - info.desk.top);
+    }
+    return clearance;
+  }
+  const elevated = () => gapAboveDesk() > .01 && SIDES.some(side => mean(H[side].ctl.gs) > .2);
+
+  function selectClosedHands() {
+    const closed = SIDES.filter(side => mean(H[side].ctl.gs) > .2);
+    if (closed.length) group = closed;
+  }
+
+  function clearInput() {
+    keys.clear();
+    pressed = null;
+    for (const side of SIDES) H[side].squeeze = false;
+    document.querySelectorAll(".down").forEach(el => el.classList.remove("down"));
+  }
+
+  function guide(open = false) {
+    if (!active() || mode !== "keys" || (action && !open)) return;
+    clearInput();
+    messageUntil = 0;
+    const lower = !open && elevated();
+    if (outcome === "manual") selectClosedHands();
+    outcome = "";
+    let move;
+    if (open || lower) {
+      move = pickup.release(H, open ? SIDES : group, lower ? Math.max(liftHeight(), gapAboveDesk()) : 0);
+    } else {
+      const box = pickup.graspFrame(points, shown.pose, rest);
+      const targets = pickup.plan(H, box, info.desk.top);
+      group = Object.keys(targets);
+      move = pickup.pick(H, targets);
+    }
+    for (const side of SIDES) H[side].holds = false;
+    action = { move, lower, time: 0, label: open ? "Opening" : lower ? "Lowering" : "Reaching", picking: !lower && !open };
+    canvas.focus({ preventScroll: true });
+  }
+
+  function advanceGuide() {
+    action.time += DT;
+    const label = action.move(action.time);
+    for (const side of SIDES) setFingers(H[side]);
+    if (label) action.label = label;
+    else {
+      // Wait for the matching output frames before reporting the outcome.
+      if (!action.end) action.end = action.time + 3 * DT;
+      if (action.time >= action.end) {
+        outcome = action.picking ? "attempt" : "open";
+        action = null;
+      }
+    }
+  }
+
+  function moveGroup(dt) {
+    const activeKey = code => Number(keys.has(code) || pressed?.code === code);
+    const dx = activeKey("ArrowRight") - activeKey("ArrowLeft");
+    const dy = activeKey("ArrowUp") - activeKey("ArrowDown");
+    if (dx || dy) {
+      if (outcome === "manual") selectClosedHands();
+      const slow = keys.has("ShiftLeft") || keys.has("ShiftRight");
+      const speed = (slow ? .07 : .18) * dt / Math.hypot(dx, dy);
+      // Keep a two-hand grasp intact when either hand reaches the workspace edge.
+      let x = (dx * Math.cos(view.az) - dy * Math.sin(view.az)) * speed;
+      let y = (dy * Math.cos(view.az) + dx * Math.sin(view.az)) * speed;
+      for (const side of group) {
+        const p = H[side].ctl.p;
+        x = clamp(x, -.6 - p.x, .6 - p.x);
+        y = clamp(y, -.5 - p.y, .45 - p.y);
+      }
+      for (const side of group) { H[side].ctl.p.x += x; H[side].ctl.p.y += y; }
+    }
+    if (pressed) {
+      pressed.elapsed += dt;
+      if (!pressed.held && pressed.elapsed >= .16) {
+        pressed.button.classList.remove("down");
+        pressed = null;
+      }
+    }
+  }
+
+  function bindGuide() {
+    pickBtn.addEventListener("click", () => guide());
+    releaseBtn.addEventListener("click", () => guide(true));
+    for (const button of directions) {
+      const move = held => {
+        if (!active() || action) return;
+        if (pressed) pressed.button.classList.remove("down");
+        pressed = { code: button.dataset.move, elapsed: 0, held, button };
+        button.classList.add("down");
+      };
+      button.addEventListener("pointerdown", e => {
+        if (e.button !== 0) return;
+        button.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        canvas.focus({ preventScroll: true });
+        move(true);
+      });
+      button.addEventListener("lostpointercapture", () => {
+        if (pressed?.button === button) pressed.held = false;
+      });
+      button.addEventListener("click", e => { if (e.detail === 0) move(false); });
+    }
+  }
+
+  function updateGuide() {
+    const raised = elevated(), locked = paused || !!action;
+    const label = (action ? action.lower : raised) ? "Set down" : "Pick up";
+    if (pickBtn.textContent !== label) pickBtn.textContent = label;
+    if (pickBtn.disabled !== locked) {
+      pickBtn.disabled = locked;
+      for (const b of directions) b.disabled = locked;
+    }
+    if (releaseBtn.disabled !== paused) releaseBtn.disabled = paused;
+    const hint = paused ? "" : action ? action.label + "…"
+      : raised ? "Move with the arrows, then set it down."
+      : outcome === "attempt" ? "No lift yet. Try again or reset."
+      : outcome === "manual" ? "Hold Shift for fine moves. Press 1 to try a guided lift."
+      : outcome === "open" ? "Hands open. Try another lift."
+      : group.length === 2 ? "Pick up with both hands." : "Pick up with the left hand.";
+    if (help.textContent !== hint) help.textContent = hint;
+  }
+
   // ---------------------------------------------------------------- input
   function bindInput() {
+    $("#controlsTab").addEventListener("click", () => showObjects(false));
+    $("#objectsTab").addEventListener("click", () => showObjects(true));
+    $("#chooseObject").addEventListener("click", () => showObjects($("#objectPanel").hidden));
     window.addEventListener("keydown", e => {
       if (e.target.tagName === "INPUT" && e.target.type === "text") return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (USED.has(e.code)) e.preventDefault();
+      if (e.code === "Escape" && !$("#objectPanel").hidden) {
+        showObjects(false);
+        canvas.focus({ preventScroll: true });
+        return;
+      }
+      if (e.code === "Space" && e.target.matches("input,summary,button")) return;
+      if (USED.has(e.code) || arrows.has(e.code)) e.preventDefault();
       if (e.repeat) return;
+      if (e.code === "Digit1" || e.code === "Digit2") {
+        guide(e.code === "Digit2");
+        return;
+      }
+      if (e.code === "Space" && running) { setPaused(!paused); return; }
+      if (e.code === "Backspace") { fullReset(); return; }
+      if (!active()) return;
+      if (arrows.has(e.code)) {
+        if (action) return;
+        directions.find(b => b.dataset.move === e.code).classList.add("down");
+      } else if (USED.has(e.code)) {
+        action = null;
+        outcome = "manual";
+      }
       keys.add(e.code);
       for (const side of SIDES) if (e.code === KEYS[side].close) H[side].squeeze = !!H[side].holds;   // pressed again while holding
       document.querySelectorAll(`kbd[data-code="${e.code}"]`).forEach(k => k.classList.add("down"));
-      if (e.code === "Space" && running) setPaused(!paused);
-      if (e.code === "Backspace") fullReset();
     });
-    window.addEventListener("keyup", e => { keys.delete(e.code); for (const side of SIDES) if (e.code === KEYS[side].close) H[side].squeeze = false; document.querySelectorAll(`kbd[data-code="${e.code}"]`).forEach(k => k.classList.remove("down")); });
-    window.addEventListener("blur", () => { keys.clear(); document.querySelectorAll("kbd.down").forEach(k => k.classList.remove("down")); });
+    window.addEventListener("keyup", e => {
+      keys.delete(e.code);
+      directions.find(b => b.dataset.move === e.code)?.classList.remove("down");
+      for (const side of SIDES) if (e.code === KEYS[side].close) H[side].squeeze = false;
+      document.querySelectorAll(`kbd[data-code="${e.code}"]`).forEach(k => k.classList.remove("down"));
+    });
+    window.addEventListener("blur", clearInput);
     // the pointer only looks around: drag to orbit, wheel to zoom
     let drag = null;
     canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
@@ -309,7 +505,7 @@
     });
     canvas.addEventListener("pointerup", () => { drag = null; });
     canvas.addEventListener("pointercancel", () => { drag = null; });
-    canvas.addEventListener("wheel", e => { e.preventDefault(); view.dist = clamp(view.dist * Math.exp(e.deltaY * 0.001), 0.45, 2.6); resize(); }, { passive: false });
+    canvas.addEventListener("wheel", e => { if (!active()) return; e.preventDefault(); view.dist = clamp(view.dist * Math.exp(clamp(e.deltaY * 0.001, -.2, .2)), .43, 2); resize(); }, { passive: false });
     $("#view").addEventListener("click", () => { Object.assign(view, VIEW); resize(); });
     $("#reset").addEventListener("click", fullReset);
     const cast = $("#keycast"), castBox = $("#cast");
@@ -326,11 +522,12 @@
   }
   function fullReset() {
     if (mode === "keys") homeHands(); else recalibrate();
-    reset("Reset: the object is back at rest" + (mode === "keys" ? ", the hands at the ready pose" : ""));
+    reset();
+    if (running) canvas.focus({ preventScroll: true });
   }
   // project page: the page pauses the simulator when it scrolls out of view
   window.addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.sim === "pause" && running && !paused) setPaused(true); });
-  function setPaused(p) { paused = p; pauseBtn.textContent = p ? "Resume" : "Pause"; if (!p) lastSample = 0; }
+  function setPaused(p) { clearInput(); paused = p; pauseBtn.textContent = p ? "Resume" : "Pause"; if (!p) lastSample = 0; }
   function setMode(m) {
     mode = m;
     $("#modes").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
@@ -420,7 +617,7 @@
       app.classList.remove("loading");
       app.classList.add("running");
       canvas.focus({ preventScroll: true });
-      flash(mode === "keys" ? "Move a hand to the object (W A S D, Q to lower), then hold F to close the grasp" : "Connect the hand stream on the right", 7000);
+      if (mode === "live") flash("Connect the hand stream on the right", 7000);
     } catch (e) {
       app.classList.remove("loading");
       startBtn.disabled = false;
@@ -473,23 +670,33 @@
   const mA = new T.Matrix4(), mB = new T.Matrix4(), qa = new T.Quaternion(), qb = new T.Quaternion(), pa = new T.Vector3(), pb = new T.Vector3(), sc = new T.Vector3();
   const setM = (m, p) => m.set(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], 0, 0, 0, 1);
   const fq = Array.from({ length: 15 }, () => new T.Quaternion());
-  let last = performance.now();
+  let last = performance.now(), inView = true;
+  // A paused embed can still spend GPU time drawing the desk behind other sections.
+  new IntersectionObserver(entries => {
+    inView = entries[entries.length - 1].isIntersecting;
+    last = performance.now();
+  }).observe(stage);
 
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.25, (now - last) / 1000);           // real-time speeds down to 4 frames a second
     last = now;
-    if (document.hidden) return;
+    if (document.hidden || !inView) return;
     if (!virtual) advance(now, dt);
-    draw(now);
+    draw(now, dt);
   }
 
   // move the hands by dt and, when the model clock is due, take a sample and run one step (returned as a promise)
   function advance(now, dt) {
-    if (!paused) { if (mode === "keys") driveKeys(dt); else driveLive(now); }
+    const due = active() && !busy && now - lastSample >= DT * 1000 - 1;
+    if (active()) {
+      if (mode !== "keys") driveLive(now);
+      else if (action) { if (due) advanceGuide(); }
+      else { moveGroup(dt); driveKeys(dt); }
+    }
     for (const side of SIDES) solveNow(H[side]);
     // the model clock: one sample, one step, every 0.1 s (or slower if a step takes longer)
-    if (active() && !busy && now - lastSample >= DT * 1000 - 1) {
+    if (due) {
       lastSample = now;
       samples.push(snapshot());
       if (samples.length > 12) samples.shift();
@@ -498,7 +705,7 @@
     return null;
   }
 
-  function draw(now) {
+  function draw(now, dt) {
     // draw: the committed state, eased in over one model frame
     const s = running && !virtual ? Math.min(1, (now - shownAt) / (DT * 1000)) : 1;
     setM(mA, prevShown.pose).decompose(pa, qa, sc);
@@ -511,37 +718,80 @@
       for (let i = 0; i < 15; i++) fq[i].copy(a.f[i]).slerp(b.f[i], s);
       M.fk(h.spec, pa.copy(a.p).lerp(b.p, s), qa.copy(a.q).slerp(b.q, s), fq, h.drawn);
       M.place(h.mesh, h.drawn);
-      h.ghost.group.visible = ghosts;
+      h.ghost.group.visible = ghosts && !action;
       if (ghosts) M.place(h.ghost, h.now);
-      h.dot.visible = h.ring.visible = active() && mode === "keys";
+      h.dot.visible = h.ring.visible = active() && mode === "keys" && outcome === "manual" && !action;
       h.dot.position.copy(h.grasp).applyQuaternion(h.ctl.q).add(h.ctl.p);
       h.ring.position.set(h.dot.position.x, h.dot.position.y, info.desk.top + 0.001);
     }
     if (running) {
-      const ms = stepMs.length ? stepMs.slice().sort((x, y) => x - y)[stepMs.length >> 1] : 0, lift = (shown.pose[11] - rest[11]) * 100;
+      const ms = stepMs.length ? stepMs.slice().sort((x, y) => x - y)[stepMs.length >> 1] : 0, lift = gapAboveDesk() * 100;
       const count = mode === "live" && now < live.refUntil ? Math.ceil((live.refUntil - now) / 1000) : 0;
       hud.classList.toggle("big", count > 0);
-      hud.textContent = paused ? "Paused. Space or Resume to continue" : count ? `Get ready: hold your hands still… ${count}` : now < messageUntil ? message
+      const status = paused ? "Paused. Space or Resume to continue" : count ? `Get ready: hold your hands still… ${count}` : now < messageUntil ? message
         : mode === "live" && !live.source ? "Connect the hand stream on the right"
         : mode === "live" && now - live.seen > 1000 ? "Waiting for hands from the stream…"
-        : `model ${ms.toFixed(0)} ms in your browser · object ${lift > 0.5 ? `${lift.toFixed(1)} cm up` : "on the desk"}`
-          + (mode === "keys" ? ` · grasp: left ${graspText(H.left)}, right ${graspText(H.right)}` : ` · hands ${live.rate.toFixed(0)} Hz`);
+        : `${lift > 1 ? `${lift.toFixed(1)} cm up` : "On the desk"}`
+          + (mode === "keys" ? "" : ` · hands ${live.rate.toFixed(0)} Hz`);
+      if (hud.textContent !== status) hud.textContent = status;
+      const latency = `Model step · ${ms.toFixed(0)} ms in your browser`;
+      if (timing.textContent !== latency) timing.textContent = latency;
+      if (mode === "keys") updateGuide();
       if (mode === "live" && live.source && live.seen && now - live.seen <= 1000) setStatus(`Receiving hands at ${live.rate.toFixed(0)} Hz`, "ok");
     }
+    frameScene(dt);
     renderer.render(scene, camera);
+  }
+
+  // Keep the desk still while the hands are near the centre. As a hand
+  // approaches an edge, pan just enough to leave room for it and the dock.
+  const focus = new T.Vector3(), extent = new T.Box3(), point = new T.Vector3();
+  let frameDistance = VIEW.dist, frameHeight = 0;
+  function frameScene(dt) {
+    const ca = Math.cos(view.az), sa = Math.sin(view.az), ce = Math.cos(view.el), se = Math.sin(view.el);
+    const top = info.desk.top;
+    extent.makeEmpty();
+    function include(x, y, z) {
+      const forward = y * ca - x * sa;
+      extent.expandByPoint(point.set(x * ca + y * sa, forward * se + (z - top) * ce, (z - top) * se - forward * ce));
+    }
+    for (const side of SIDES) {
+      const L = H[side].drawn.L;
+      for (let i = 0; i < L.length; i += 3) include(L[i], L[i+1], L[i+2]);
+    }
+    for (let i = 0; i < points.length; i += 3) {
+      point.fromArray(points, i).applyQuaternion(objMesh.quaternion).add(objMesh.position);
+      include(point.x, point.y, point.z);
+    }
+    const { min, max } = extent;
+    const halfY = Math.tan(camera.fov * Math.PI / 360), halfX = halfY * camera.aspect;
+    const below = frameHeight < 360 ? .84 : 1 - 102 / frameHeight;
+    const needed = Math.max((max.x - min.x + .048) / (1.88 * halfX), (max.y - min.y + .048) / ((.88 + below) * halfY));
+    const depth = (min.z + max.z) * .5;
+    const distance = Math.max(VIEW.dist, needed + max.z - depth);
+    const margin = distance - max.z + depth;
+    const x = clamp(0, max.x + .024 - .94 * halfX * margin, min.x - .024 + .94 * halfX * margin);
+    const y = clamp(.112 * ce - .048 * se, max.y + .024 - .88 * halfY * margin, min.y - .024 + below * halfY * margin);
+    const follow = dt ? 1 - Math.exp(-dt * 10) : 1;
+    const forward = y * se - depth * ce;
+    focus.lerp(point.set(x * ca - forward * sa, top + y * ce + depth * se, -x * sa - forward * ca), follow);
+    frameDistance += (distance - frameDistance) * follow;
+    camera.position.set(sa * ce, se, ca * ce).multiplyScalar(frameDistance * view.dist / VIEW.dist).add(focus);
+    camera.lookAt(focus);
   }
 
   function resize() {
     if (!renderer) return;
     const r = canvas.getBoundingClientRect();
-    if (!r.width) return;
-    renderer.setSize(r.width, r.height, false);
+    if (!r.width || !r.height) return;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    if (renderer.getPixelRatio() !== ratio || canvas.width !== Math.floor(r.width * ratio) || canvas.height !== Math.floor(r.height * ratio)) {
+      renderer.setDrawingBufferSize(r.width, r.height, ratio);
+    }
     camera.aspect = r.width / r.height;
-    camera.fov = camera.aspect < 1.2 ? 44 : 32;
-    // orbit about a point 15 cm above the desk, a little in front of its centre (three's frame: y up)
-    const tx = 0, ty = 0.90, tz = 0.11, ce = Math.cos(view.el);
-    camera.position.set(tx + view.dist * Math.sin(view.az) * ce, ty + view.dist * Math.sin(view.el), tz + view.dist * Math.cos(view.az) * ce);
-    camera.lookAt(tx, ty, tz);
+    // Frame both wrists continuously as the panel changes width.
+    camera.fov = 2 * Math.atan(Math.max(.258, .335 / camera.aspect)) * 180 / Math.PI;
+    frameHeight = r.height;
     camera.updateProjectionMatrix();
   }
 
@@ -575,14 +825,8 @@
       return [lo, hi];
     },
     // the object's axis-aligned box in the world at its newest pose: { min: [3], max: [3] }
-    box: () => {
-      const P = committed[committed.length - 1], min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-      for (let i = 0; i < 1536; i += 3) for (let a = 0; a < 3; a++) {
-        const v = P[a * 4] * points[i] + P[a * 4 + 1] * points[i + 1] + P[a * 4 + 2] * points[i + 2] + P[a * 4 + 3];
-        min[a] = Math.min(min[a], v); max[a] = Math.max(max[a], v);
-      }
-      return { min, max };
-    }, setObject: name => { setObject(info.objects.findIndex(o => o.name === name)); reset(); },
+    box: () => pickup.bounds(points, committed[committed.length - 1]),
+    setObject: name => { setObject(info.objects.findIndex(o => o.name === name)); homeHands(); reset(); },
     state: () => ({ running, paused, mode, object: obj && obj.name, pose: shown && Array.from(shown.pose), rest: rest && Array.from(rest), ms: stepMs.slice(-1)[0],
       steps: stepMs.length, hands: Object.fromEntries(SIDES.map(s => [s, { p: H[s].ctl.p.toArray(), g: mean(H[s].ctl.gs), gs: H[s].ctl.gs.slice(), holds: !!H[s].holds, squeeze: !!H[s].squeeze, q: H[s].ctl.q.toArray(), L: Array.from(H[s].now.L) }])) })
   };

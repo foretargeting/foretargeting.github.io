@@ -13,11 +13,24 @@
   // the print's scene on a canvas of its own: load(stem, key) builds it, draw(t) shows loop time t; onStep(s, x, settle) is
   // called every frame for the page around it. Also used by the walk's contact transport stop (rtwalk.js).
   function makePrint(canvas, onStep) {
-  const st = C.stage(canvas, { fov: 26, el: 0.3, fit: 1.0, wide: 1.25 });
+  const st = C.stage(canvas, { fov: 26, el: 0.3, fit: 1.0 });
+  // The print floats in space. There are no shadow casters in this scene.
+  st.renderer.shadowMap.enabled = false;
   const FINGER = [0x5b3fb0, 0x9150c0, 0xc8508f, 0xe7735c, 0xeea23a, 0x9b8f80].map(c => new T.Color(c));
-  const BASE = new T.Color(0xece6da), LINK = new T.Color(0x6b7480), WHITE = new T.Color(0xffffff);
+  const BASE = new T.Color(0xd5bf95).convertSRGBToLinear(), LINK = new T.Color(0x596573).convertSRGBToLinear(), WHITE = new T.Color(0xffffff);
   const LOOP = 13.5, STEPS = [0, 3.2, 6.9];
-  const VIEW = { mustard: [3.4, 0.35], croissant: [2.5, 0.35], walk_mustard: [1.4, 0.35], walk_drill: [1.6, 0.35], walk_rubic: [-1.2, 0.35] };   // across the fingers, the print in view (az, el); walk_*: the walk's contact transport stop
+  // Camera facing the contact patch. Extents (m) include the object, human
+  // mesh and both robot poses for each capture, in the chosen view.
+  const VIEW = {
+    walk_mustard: { az: -2.85, el: .30, center: [-.041,-.019,.008], half: [.107,.109] },
+    walk_rubic:   { az: -2.96, el: .46, center: [-.051,-.038,.005], half: [.113,.085] },
+    walk_drill:   { az: 1.02, el: .54, center: [.042,-.002,.015], half: [.19,.103] },
+    croissant:    { az: 2.36, el: .33, center: [.069,-.034,.010], half: [.145,.070] },
+    mustard:      { az: -2.7, el: .51, center: [.007,-.015,.042], half: [.12,.11] }
+  };
+  function resetView() {
+    st.view.dragAz = st.view.dragEl = 0;
+  }
   const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   const span = (t, a, b) => ease((t - a) / (b - a));
   let S = null;
@@ -67,21 +80,31 @@
       if (s > 0) { tint[i * 3] = col.r / s; tint[i * 3 + 1] = col.g / s; tint[i * 3 + 2] = col.b / s; }
       amount[i] = ease((s - 0.08) / 0.5); lag[i] = bf / 6;   // a print with an edge, not a glow
     }
-    // the view: the print in front, the fingers wrapping it from the side
-    const cc = new T.Vector3(...m.contact_center), hc = new T.Vector3(...m.hand_center);
-    const center = cc.clone().lerp(hc, 0.3), [az, el] = VIEW[key] || [Math.atan2(hc.x - cc.x, cc.y - hc.y) + 1.15, 0.32];
-    center.z += 0.012;                                        // the look point a little above: the hand clears the clip switch
-    st.frameOn(center, 0.125, m.desk_z);
-    st.view.az = az; st.view.el = el;
-    return { m, object, colors, tint, amount, lag, NV, hand, links, pb, pa, pts, rDots, yRim, yCore, threads };
+    const view = VIEW[key];
+    resetView();
+    st.view.az = view.az; st.view.el = view.el;
+    st.frameOn(new T.Vector3(...view.center), view.half[1], m.desk_z);
+    return { m, view, object, colors, tint, amount, lag, NV, hand, links, materials: Object.values(linkMat), pb, pa, pts, rDots, yRim, yCore, threads };
   }
 
   // ---- one frame of the story at loop time t
   const m4 = new T.Matrix4(), qa = new T.Quaternion(), qb = new T.Quaternion(), p3 = new T.Vector3(), up = new T.Vector3(0, 1, 0), dir = new T.Vector3(), qq = new T.Quaternion(), sc = new T.Vector3();
+  const thickness = new T.Vector3();
   let lastPrint = -1;
   function draw(t) {
     const x = S;
-    const handIn = span(t, 0.0, 0.7), handOut = span(t, 1.9, 3.1), print = span(t, 0.7, 2.9), out = span(t, LOOP - 1.0, LOOP - 0.1);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (w && h) {
+      // Keep the fine contact rings sharp, including on a 1x display.
+      const ratio = Math.min(3, Math.max(2, (window.devicePixelRatio || 1) * 1.25), Math.sqrt(2000000 / (w * h)));
+      if (st.renderer.getPixelRatio() !== ratio) st.renderer.setPixelRatio(ratio);
+      const aspect = w / h, margin = Math.min(.235, 54 / h);
+      const [horizontal, vertical] = x.view.half;
+      st.view.radius = Math.max(horizontal / (.9 * aspect), vertical / (1 - 2 * margin));
+      // Clay already widens a portrait stage; the horizontal fit above includes it.
+      st.view.fit = aspect < 1.1 ? 1 / 1.3 : 1;
+    }
+    const handIn = .75 + .25 * span(t, 0.0, 0.7), handOut = span(t, 1.9, 3.1), print = span(t, 0.7, 2.9), out = span(t, LOOP - 1.0, LOOP - 0.1);
     const robotIn = span(t, 2.9, 3.9), threadT = (t - 3.9) / 2.6, settle = span(t, 6.9, 9.0);
     // the print
     const P = print * (1 - out);
@@ -96,7 +119,7 @@
     x.hand.material.opacity = handIn * (0.92 - 0.8 * handOut) * (1 - out);
     // the Wuji hand: in after the touch, shape-only pose, then the solved one
     const ro = robotIn * (1 - out);
-    for (const mt of new Set(x.links.map(l => l.material))) { mt.opacity = ro; mt.depthWrite = ro > 0.98; }
+    for (const mt of x.materials) { mt.opacity = ro; mt.depthWrite = ro > 0.98; }
     x.links.forEach((l, k) => {
       const b = k * 7;
       l.position.set(x.pb[b] + (x.pa[b] - x.pb[b]) * settle, x.pb[b + 1] + (x.pa[b + 1] - x.pb[b + 1]) * settle, x.pb[b + 2] + (x.pa[b + 2] - x.pb[b + 2]) * settle);
@@ -104,6 +127,17 @@
       l.quaternion.copy(qa).slerp(qb, settle); l.visible = ro > 0.01;
     });
     // robot points, their shares and the threads between them
+    x.rDots.visible = ro > 0;
+    x.threads.visible = x.yRim.visible = x.yCore.visible = threadT > 0 && out < 1;
+    if (ro > 0 && (x.lastOpacity !== ro || x.lastSettle !== settle || x.lastThread !== Math.min(1, threadT))) {
+      x.lastOpacity = ro;
+      x.lastSettle = settle;
+      x.lastThread = Math.min(1, threadT);
+      updateContacts(x, ro, settle, threadT, out);
+    }
+    if (onStep) onStep(t < STEPS[1] ? 0 : t < STEPS[2] ? 1 : 2, x, settle, t);
+  }
+  function updateContacts(x, ro, settle, threadT, out) {
     x.pts.forEach((p, k) => {
       const g = ease((threadT - p.d * 0.5) / 0.5) * (1 - out), r = p3.copy(p.b).lerp(p.a, settle);
       const rd = (0.0012 + 0.0011 * p.w) * ro;
@@ -114,24 +148,21 @@
       // the thread grows from the robot point toward its share
       dir.copy(p.y).sub(r); const len = dir.length() * g, th = (0.00035 + 0.0004 * p.w) * (g > 0 ? 1 : 0);
       dir.normalize(); qq.setFromUnitVectors(up, dir);
-      m4.compose(sc.copy(r).addScaledVector(dir, len / 2), qq, new T.Vector3(th, Math.max(len, 1e-6), th)); x.threads.setMatrixAt(k, m4);
+      m4.compose(sc.copy(r).addScaledVector(dir, len / 2), qq, thickness.set(th, Math.max(len, 1e-6), th)); x.threads.setMatrixAt(k, m4);
     });
     for (const d of [x.rDots, x.yRim, x.yCore, x.threads]) d.instanceMatrix.needsUpdate = true;
     x.rDots.material.opacity = 1; x.threads.material.opacity = 0.9;
-    if (onStep) onStep(t < STEPS[1] ? 0 : t < STEPS[2] ? 1 : 2, x, settle, t);
   }
   let loading = null;
   function load(stem, key, done) {
     const p = loading = C.load(stem).then(d => {
       if (p !== loading) return;
-      const keepView = S ? { az: st.view.dragAz, el: st.view.dragEl } : null;
       S = build(d, key); lastPrint = -1;
-      if (keepView) Object.assign(st.view, { dragAz: keepView.az, dragEl: keepView.el });
       if (done) done(d.meta);
     }).catch(e => console.error(e));
     return p;
   }
-  return { st, load, draw: t => { if (S) draw(t); }, ready: () => !!S, LOOP, STEPS };
+  return { st, load, resetView, draw: t => { if (S) draw(t); }, ready: () => !!S, LOOP, STEPS };
   }
   window.FTPrint = makePrint;
 
@@ -170,7 +201,7 @@
   }
   function open(key) {
     want = key;
-    P.load(`otprint_${key}`, key, meta => { clock = 0; fill(meta); fig.classList.add("ready"); });
+    P.load(`otprint_${key}`, key, meta => { clock = paused ? 1.8 : 0; fill(meta); fig.classList.add("ready"); });
   }
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); open(want); } }, { rootMargin: "300px" });
   io.observe(fig);

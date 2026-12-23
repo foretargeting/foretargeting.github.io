@@ -1429,7 +1429,7 @@ details.more[open] .more-l::after { transform: translateY(1px) rotate(-135deg); 
 .rw-play::before { content: ""; width: 10px; height: 11px; border-left: 3px solid var(--text); border-right: 3px solid var(--text); box-sizing: border-box; }
 .rw-play.paused::before { width: 0; height: 0; border: 0; border-left: 10px solid var(--text); border-top: 6px solid transparent; border-bottom: 6px solid transparent; margin-left: 3px; }
 .rw-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0,0,0,.05); }
-.rw-bar i { display: block; height: 100%; width: 0; background: var(--robot); }
+.rw-bar i { display: block; height: 100%; transform-origin: left; transform: scaleX(0); background: var(--robot); }
 .rw-side { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 .rw-grp { margin: 8px 0 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .rw-grp:first-child { margin-top: 0; }
@@ -1741,12 +1741,6 @@ html.ow-lock { overflow: hidden; }
 .head2.one .lede { max-width: 860px; }
 .contrib .g.gv { height: auto; aspect-ratio: 2 / 1; padding: 0; object-fit: cover; display: block; }   /* a loop from the section it leads to */
 
-
-/* refine, step 3: the round inset shows the person's bones and the reference's */
-.rfx-lens.bones canvas { box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(31,127,194,.5), 0 8px 22px rgba(20,24,30,.12); }
-.rfx-lens.bones span { color: var(--muted); font-weight: 500; display: flex; justify-content: center; align-items: center; gap: 5px; }
-.rfx-lens span i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
-.rfx-lens span i.hb { background: #d9733f; } .rfx-lens span i.wb { background: #1f7fc2; }
 
 /* the hand stage's height is set by handson.js (fitStage) to what the window leaves under the section heading */
 @media (min-width: 761px) { .ho-stage { margin-top: 12px; } }
@@ -2215,7 +2209,9 @@ a[data-soon] { position: relative; cursor: pointer; }
 .sim-touch { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .sim-touch video { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
 .sim-touch figcaption { font-size: 14px; color: var(--muted); text-align: center; line-height: 1.5; }
-.sim-touch[hidden] { display: none; }
+.sim-touch[hidden], .sim-embed iframe[hidden] { display: none; }
+.sim-toggle { display: block; margin: 0 auto 14px; padding: 6px 14px; background: white; border-radius: 20px; border: 1px solid var(--line); font: 500 14px var(--sans); cursor: pointer; }
+@media (max-width: 820px) { #live .sim-embed iframe { height: clamp(650px, 82svh, 770px); } }
 @media (max-width: 860px) { .sim-embed iframe { height: clamp(560px, calc(100vh - 160px), 900px); } }
 #forecasts .fc-fig { margin-top: 18px; }
 @media (max-width: 760px) {   /* the tab titles in one row that scrolls sideways */
@@ -2342,12 +2338,11 @@ a[data-soon] { position: relative; cursor: pointer; }
 @media (max-width: 760px) {
   .deck-card { width: clamp(84px, 24%, 130px); }
   .deck-card[data-depth="3"], .deck-card[data-depth="4"] { display: none; }
-  .deck-name { font-size: 11px; padding: 2px 8px; }
+  .deck-name { font-size: 11px; padding: 2px 8px; width: max-content; max-width: 100%; white-space: normal; text-wrap: balance; }
 }
 
 /* Retargeting on a laptop-height screen (a 14-inch MacBook): less air around the figures, so the section fits at full text size */
 @media (min-width: 761px) and (max-height: 960px) {
-  #retarget.sec { padding-top: 12px; padding-bottom: 12px; }
   #retarget h2 { margin-bottom: 6px; }
   #retarget .pages-bar.cards { margin-bottom: 8px; }
   #retarget .rt-tabs { margin-top: 8px; }
@@ -2378,6 +2373,12 @@ a[data-soon] { position: relative; cursor: pointer; }
 @media (min-width: 761px) {
   section.sec:not(#tldr), section.tour { padding-bottom: 84px; }
   #tldr.sec { padding-bottom: 60px; }
+}
+/* Stacked sections no longer get the extra space from desktop centering. */
+@media (max-width: 760px), (max-width: 999px) and (orientation: portrait) {
+  :root { --section-space: clamp(56px, 7svh, 64px); }
+  section.sec:not(#tldr), section.tour { min-height: 0; padding-block: var(--section-space); }
+  #tldr.sec { padding-bottom: var(--section-space); }
 }
 @media (min-width: 761px) { section#bibtex.sec { min-height: 0; } }   /* the last, short section: no screen of air above it */
 

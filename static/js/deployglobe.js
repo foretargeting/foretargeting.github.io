@@ -18,7 +18,7 @@
   const REAL = [["write", "rw_writing_front"], ["apple", "rw_apple1_front"], ["apple", "rw_apple2_front"], ["sweep", "rw_sweep_front"],
     ["wipe", "rw_wipe_top"], ["rubik", "rw_rubik_top"], ["books", "rw_books_front"]];
   const simTasks = simPick ? [...simPick.options].map(o => o.value) : [];
-  const sim = (hand, note) => simTasks.map(task => ({ kind: "sim", task, hand, label: nameOf(simPick, task), note, src: `static/media/sim/${task}_${hand}_fore` }));
+  const sim = (hand, note) => simTasks.map(task => ({ kind: "sim", task, hand, label: nameOf(simPick, task), note, src: hand === "wuji" ? `static/story/best12/${task}` : `static/media/sim/${task}_${hand}_fore` }));
   const real = REAL.map(([task, f]) => ({ kind: "real", task, file: f, label: nameOf(realPick, task), note: "real robot", src: `static/media/${f}` }));
   const wj = sim("wuji", "simulation, Wuji Hand 2.2"), mh = sim("mano", "simulation, human hand");
   const clips = [];                                  // interleaved, so neighbours on the globe differ
@@ -47,18 +47,30 @@
     return out;
   }
 
+  // The moving previews occupy just a few dozen pixels at oblique angles.
+  // Filter down from the source frame instead of sampling full-size video directly.
+  function previewTexture(texture) {
+    texture.encoding = T.sRGBEncoding;
+    if (!texture.isVideoTexture || r.capabilities.isWebGL2) {
+      texture.generateMipmaps = true;
+      texture.minFilter = T.LinearMipmapLinearFilter;
+      texture.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy() || 1);
+    }
+    return texture;
+  }
+
   function build(wj) {
     r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.outputEncoding = T.sRGBEncoding;
+    r.outputEncoding = T.sRGBEncoding;
     scene = new T.Scene(); camera = new T.PerspectiveCamera(30, 1, 0.01, 10);
-    scene.add(new T.HemisphereLight(0xffffff, 0xc9c2b6, 0.8));
-    const key = new T.DirectionalLight(0xffffff, 0.85); key.position.set(-0.6, 1.2, 1.0); scene.add(key);
-    const rim = new T.DirectionalLight(0xfff1df, 0.3); rim.position.set(0.8, 0.2, -0.8); scene.add(rim);
+    scene.add(new T.HemisphereLight(0xffffff, 0xd6d4cf, 0.55));
+    const key = new T.DirectionalLight(0xffffff, 0.76); key.position.set(-0.85, 1.2, 1.0); scene.add(key);
+    const rim = new T.DirectionalLight(0xf0f6ff, 0.46); rim.position.set(0.9, 0.35, -0.8); scene.add(rim);
 
     // the globe: a pale ball with a faint graticule, tilted a little, spinning about its own axis
     globe = new T.Group(); spin = new T.Group(); globe.add(spin); scene.add(globe);
     globe.position.set(0, 0.06, 0); globe.rotation.z = 0.12;
-    spin.add(new T.Mesh(new T.SphereGeometry(R0, 72, 48), new T.MeshStandardMaterial({ color: 0xf1ede5, roughness: 0.85, metalness: 0 })));
+    spin.add(new T.Mesh(new T.SphereGeometry(R0, 112, 80), new T.MeshStandardMaterial({ color: 0xd6d2cb, roughness: 0.85, metalness: 0 })));
     const pts = [];
     for (let lat = -60; lat <= 60; lat += 30) { const y = Math.sin(lat * Math.PI / 180) * R0 * 1.002, rr = Math.cos(lat * Math.PI / 180) * R0 * 1.002;
       for (let k = 0; k < 96; k++) { const a = k / 96 * 2 * Math.PI, b = (k + 1) / 96 * 2 * Math.PI; pts.push(rr * Math.cos(a), y, rr * Math.sin(a), rr * Math.cos(b), y, rr * Math.sin(b)); } }
@@ -70,16 +82,14 @@
 
     // the windows
     const loader = new T.TextureLoader(), face = roundedRect(W, H, 0.006), frame = roundedRect(W + 0.006, H + 0.006, 0.008);
-    // a simulated clip is three views side by side: its window shows the first (the overview, 400 x 306)
-    const HS3 = H, faceS = roundedRect(W * 0.86, HS3 * 0.86, 0.006), frameS = roundedRect(W * 0.86 + 0.006, HS3 * 0.86 + 0.006, 0.008);   // simulated clips are one 16:9 view now (the successful runs)
-    const third = t => t;
+    const faceS = roundedRect(W * 0.86, H * 0.86, 0.006), frameS = roundedRect(W * 0.86 + 0.006, H * 0.86 + 0.006, 0.008);
     const FRAME = { real: 0xf2a93b, sim: 0x3ea8e5 };
     dirs(clips.length).forEach((d, i) => {
       const c = clips[i], g = new T.Group();
       g.position.copy(d).multiplyScalar(R0 + 0.0035); g.lookAt(d.clone().multiplyScalar(2 * R0));
       const sim = c.kind === "sim";
       const back = new T.Mesh(sim ? frameS : frame, new T.MeshBasicMaterial({ color: FRAME[c.kind] }));
-      const poster = loader.load(c.src + ".jpg" + (c.task === "sweep" ? "?v=review30" : "")); poster.encoding = T.sRGBEncoding; if (sim) third(poster);
+      const poster = previewTexture(loader.load(c.src + ".jpg" + (c.task === "sweep" ? "?v=review30" : "")));
       const mat = new T.MeshBasicMaterial({ map: poster, toneMapped: false });
       const pic = new T.Mesh(sim ? faceS : face, mat); pic.position.z = 0.0008;
       g.add(back, pic); spin.add(g);
@@ -98,8 +108,10 @@
     set("r_index_finger_mcp_flex", 0.0); set("r_index_finger_pip", 0.0); set("r_index_finger_dip", 0.0);
     h.fk(new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), new Float64Array(3), q);
     hand = new T.Group();
-    const mats = {}, COLORS = { matte_black: 0x3c3e43, metal_silver: 0xc9ccd1, sensor_pad: 0x2c2d31 };
-    for (const [k, v] of Object.entries(COLORS)) mats[k] = C.clay(v, { transparent: false, roughness: 0.5 });
+    const mats = {}, COLORS = { matte_black: 0x515866, metal_silver: 0xa7b2c1, sensor_pad: 0x2c2d31 };
+    for (const [k, v] of Object.entries(COLORS)) {
+      mats[k] = C.clay(new T.Color(v).convertSRGBToLinear(), { transparent: false, roughness: 0.48 });
+    }
     for (const p of d.parts) {
       const m = new T.Mesh(C.geometry(new Float32Array(wj.arr(p.key + "_verts")), wj.arr(p.key + "_faces")), mats[p.material] || mats.metal_silver);
       const k = p.body, Rm = h.R, P = h.P;
@@ -122,29 +134,66 @@
     scene.add(hand);
 
     // a soft shadow of the ball on the knuckles is too much; a faint ground glow under everything instead
-    bind(); ready = true; resize();
+    bind(); ready = true; resize(); arrange();
   }
 
   // ---- input: drag to spin (with a little momentum), hover to name, click to open below
   let vel = 0, drag = null, hover = -1;
+  let filter = "all", selected = -1;
+  function arrange() {
+    if (!ready) return;
+    hover = -1;
+    const shown = wins.filter(w => filter === "all" || w.c.kind === filter);
+    wins.forEach(w => { w.g.visible = false; });
+    dirs(shown.length).forEach((d, i) => {
+      const g = shown[i].g;
+      g.visible = true;
+      g.position.copy(d).multiplyScalar(R0 + 0.0035);
+      // Orient each clip in the local frame of the spinning globe.
+      g.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(d, new T.Vector3(), g.up));
+    });
+    videos();
+  }
+  const filters = document.querySelectorAll(".gallery-filter button");
+  for (const button of filters) button.addEventListener("click", () => {
+    filter = button.dataset.kind;
+    for (const b of filters) {
+      b.classList.toggle("on", b === button); b.setAttribute("aria-pressed", b === button);
+    }
+    document.querySelector("#task-gallery .real-picks").hidden = filter === "sim";
+    document.querySelector("#task-gallery .vg.sim").hidden = filter === "real";
+    arrange();
+  });
   const ray = new T.Raycaster(), mouse = new T.Vector2();
   function pickAt(e) {
     const b = canvas.getBoundingClientRect();
     mouse.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1);
     ray.setFromCamera(mouse, camera);
-    const hit = ray.intersectObjects(wins.map(w => w.pic))[0];
+    const hit = ray.intersectObjects(wins.filter(w => w.g.visible && w.facing > 0).map(w => w.pic))[0];
     return hit ? hit.object.userData.w : -1;
   }
   // a click opens that task's gallery in a pop-up (the real robot's views and BC, or the simulated methods side by side)
   const pop = document.getElementById("dgPop"), popX = pop && pop.querySelector(".dg-x");
+  const bcDialog = document.getElementById("target");
+  const covered = () => (pop && !pop.hidden) || bcDialog.open;
+  new MutationObserver(() => { if (ready) videos(); }).observe(bcDialog, { attributeFilter: ["open"] });
   let lastFocus = null;
-  function open(w) { openClip(wins[w].c); }
+  function open(w) {
+    if (reduced) return openClip(wins[w].c);
+    if (selected !== -1) return;
+    selected = w;
+    setTimeout(() => {
+      if (visible && wins[w].g.visible) openClip(wins[w].c);
+      selected = -1;
+    }, 185);
+  }
   function openClip(c) {
     const sel = c.kind === "real" ? realPick : simPick;
     if (!pop || !sel) return;
     lastFocus = document.activeElement;
     pop.classList.toggle("real", c.kind === "real"); pop.classList.toggle("sim", c.kind === "sim");
     pop.hidden = false; document.documentElement.classList.add("dg-open");
+    if (ready) videos();
     sel.value = c.task; sel.dispatchEvent(new Event("change", { bubbles: true }));
     if (c.kind === "real") {                       // the view clicked: front, corner, side
       const b = c.file && pop.querySelector(`.dg-real .task:not([hidden]) .runs.views button[data-src="${c.file}"]`); if (b) b.click();
@@ -157,6 +206,7 @@
   function close() {
     if (!pop || pop.hidden) return;
     pop.hidden = true; document.documentElement.classList.remove("dg-open");
+    if (ready) videos();
     pop.querySelectorAll("video").forEach(v => v.pause());
     if (lastFocus) lastFocus.focus({ preventScroll: true });
   }
@@ -193,17 +243,25 @@
   function videos() {
     const facing = [];
     for (const w of wins) {
+      if (!w.g.visible) continue;
       w.g.getWorldPosition(wp); wn.copy(wp).sub(globe.position).normalize();
       camDir.copy(camera.position).sub(wp).normalize();
       w.facing = wn.dot(camDir);
       facing.push(w);
     }
     facing.sort((a, b) => b.facing - a.facing);
-    const want = new Set(visible ? facing.filter(w => w.facing > 0.3).slice(0, MAXPLAY) : []);
+    const want = new Set(visible && !covered() ? facing.filter(w => w.facing > 0.3).slice(0, MAXPLAY) : []);
     for (const w of wins) {
       if (want.has(w) && !w.playing) {
         w.playing = true;
-        if (!w.v.src) { w.v.src = w.c.src + ".mp4" + (w.c.task === "sweep" ? "?v=review30" : ""); w.v.addEventListener("playing", () => { if (!w.tex) { w.tex = new T.VideoTexture(w.v); w.tex.encoding = T.sRGBEncoding;  } w.mat.map = w.tex; w.mat.needsUpdate = true; }); }
+        if (!w.v.src) {
+          w.v.src = w.c.src + ".mp4" + (w.c.task === "sweep" ? "?v=review30" : "");
+          w.v.addEventListener("playing", () => {
+            w.tex = previewTexture(new T.VideoTexture(w.v));
+            w.mat.map = w.tex;
+            w.mat.needsUpdate = true;
+          }, { once: true });
+        }
         w.v.play().catch(() => {});
       } else if (!want.has(w) && w.playing) { w.playing = false; w.v.pause(); }
     }
@@ -212,20 +270,30 @@
   function resize() {
     if (!ready) return;
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    r.setSize(w, h, false); camera.aspect = w / h;
-    // frame the globe and the hand below it
-    const span = 0.8, dist = span / 2 / Math.tan(camera.fov * Math.PI / 360) / Math.min(1, camera.aspect * 0.9);
-    camera.position.set(0, 0.0, dist); camera.lookAt(0, -0.075, 0); camera.updateProjectionMatrix();
+    if (!w || !h) return;
+    // Supersample the hand and thin frames, with a pixel budget for large displays.
+    const scale = Math.min(3, Math.max(2, (window.devicePixelRatio || 1) * 1.25), Math.sqrt(2000000 / (w * h)));
+    r.setDrawingBufferSize(w, h, scale);
+    camera.aspect = w / h;
+    // Fit the whole hand vertically while keeping space at the sides for the previews.
+    const span = Math.max(0.655, 0.48 / camera.aspect);
+    const dist = span / 2 / Math.tan(camera.fov * Math.PI / 360);
+    camera.position.set(0, 0.0, dist); camera.lookAt(0, -0.068, 0); camera.updateProjectionMatrix();
   }
   addEventListener("resize", resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
 
   let last = performance.now(), tick = 0;
   function loop(now) {
     requestAnimationFrame(loop);
-    if (!ready || !visible || document.hidden) { last = now; return; }
+    if (!ready || !visible || document.hidden || covered()) { last = now; return; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (!drag) { vel *= 0.94; spin.rotation.y += vel + (reduced || hover >= 0 ? 0 : dt * 0.32); }
     globe.rotation.x = reduced ? 0 : 0.03 * Math.sin(now / 900);       // a ball on a finger wobbles a little
+    if (!reduced) for (const w of wins) {
+      const target = (filter === "real" ? 1.45 : 1) * (w.i === selected ? 1.33 : w.i === hover ? 1.12 : 1);
+      w.g.scale.setScalar(w.g.scale.x + (target - w.g.scale.x) * Math.min(1, dt * 16));
+    }
     if (++tick % 15 === 0) videos();
     r.render(scene, camera);
   }

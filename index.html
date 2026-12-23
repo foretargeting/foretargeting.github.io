@@ -22,8 +22,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="static/film/film.css?v=11">
-<link rel="stylesheet" href="static/css/site.css?v=cursor35">
-<link rel="stylesheet" href="static/css/egovla.css?v=2">
+<link rel="stylesheet" href="static/css/site.css?v=spacing40">
+<link rel="stylesheet" href="static/css/egovla.css?v=4">
+<link rel="stylesheet" href="static/css/sections.css?v=6">
+<link rel="stylesheet" href="static/css/retarget.css?v=handsearch5">
 </head>
 <body>
 <dialog id="ft-film" aria-label="Dexterous Foretargeting from Human Videos">
@@ -67,7 +69,6 @@
   <a href="#robots"><span>Deployment</span></a>
   <a href="#results"><span>Results</span></a>
   <a href="#vla"><span>Across policies</span></a>
-  <a href="#target"><span>Producing BC Data</span></a>
   <a href="#limits"><span>Discussion</span></a>
   <a href="#bibtex"><span>BibTeX</span></a>
 </nav>
@@ -322,13 +323,13 @@
 <section class="sec alt" id="live">
   <div class="wrap">
     <h2>Live demo</h2>
-    <p class="sum">Drive both hands from the keyboard and watch our intention simulator move objects, including 12 it never saw in training. We simulate no physics: every object pose is our model's prediction, fed back as its own history ten times a second, all in your browser.</p>
+    <p class="sum">Try lifting the book with both hands. Choose Pick up or use the keyboard. Our model predicts the object’s motion ten times a second in your browser.</p>
 
     <div class="sim-embed" id="liveDemo">
-      <iframe data-src="static/sim/index.html?v=20261124020307" title="Interactive simulator: two hands and an object on a desk, driven from the keyboard" allow="fullscreen"></iframe>
+      <iframe data-src="static/sim/index.html?v=grasp6" title="Object World interactive simulator" allow="fullscreen"></iframe>
       <figure class="sim-touch" hidden>
         <video data-auto width="1280" height="720" muted loop playsinline preload="metadata" poster="static/media/sim_keyboard.jpg" src="static/media/sim_keyboard.mp4?v=20261124051318" aria-label="Five held-out objects driven from the keyboard in the interactive simulator."></video>
-        <figcaption>The simulator needs a keyboard: open this page on a computer to drive it. Here, five held-out objects driven from the keyboard, played at 2&times;.</figcaption>
+        <figcaption>Five held-out objects controlled with the keyboard, played at 2&times;.</figcaption>
       </figure>
     </div>
   </div>
@@ -364,34 +365,180 @@
 
 <!-- ======================================================= RETARGET -->
 <section class="sec alt" id="retarget">
-  <div class="wrap">
+  <div class="wrap" data-squeeze>
     <h2>Retargeting</h2>
-    <p class="sum">We split retargeting into two stages, both on the CPU: a kinematic stage builds a human-like robot reference, with optimal transport fitting the human's contacts to the robot's own morphology, and a physical stage searches for the forces that move the object as forecast.</p>
-    <p class="lede">The kinematic stage solves for all frames of a long-horizon trajectory at once, in time linear in its length: bone directions give the robot the human's hand shape, unbalanced optimal transport carries the human's contacts, palm included, onto the robot's links, and penetration and smoothness terms clean the trajectory. The physical stage runs a receding-horizon cross-entropy search in MuJoCo for bounded corrections to this reference. Three rules keep the search cheap: fingers far from the object barely explore, corrections are smooth splines, and the search rewinds when the object drifts more than 6 cm from the forecast. Our retargeter therefore needs no GPU, is fully reproducible, and needs no reward shaping or per-task tuning.</p>
-
-
-    <div class="pages" id="rtPages">
-      <div class="page" data-title="How it works" data-thumb="static/media/tab_rt1.svg?v=2">
-        <!-- the three parts of the method as one stage with three tabs: one figure shows and runs at a time -->
-        <div class="rt-tabs" id="rtTabs" data-stay="16,16,24,50">
-          <div class="rt-tabbar" role="tablist" aria-label="The three parts"><button type="button" role="tab" data-rt="0" class="on" aria-selected="true"><span class="i">1</span>Refine the reference</button><button type="button" role="tab" data-rt="1" aria-selected="false"><span class="i">2</span>Human-like contact first</button><button type="button" role="tab" data-rt="2" aria-selected="false"><span class="i">3</span>Contact transport, off and on</button><button type="button" role="tab" data-rt="3" aria-selected="false" class="all">All together, on a real recording</button></div>
-          <div class="rt-panel" role="tabpanel" data-rt="0">
-            <p class="rt-cap">A recorded or forecast hand is noisy: its fingers sink into the object or hover above it, and the tracking jitters. We clean it before physics.</p>
-        <figure class="rfx reveal" id="rfFig" data-fit-box>
-          <div class="rfx-stage" data-fit="280" data-fit-zoom="0.88" data-fit-end="#rfFig">
-            <canvas aria-label="A real recording of a person lifting a mustard bottle, held out from tuning. Step 1: the recorded human hand, shaded red where it is inside the bottle with dashed lines where fingertips float off its surface. Step 2: the same hand executed on its own servos without correction knocks the bottle out in the first frame. Step 3: the refined Wuji reference over a faint copy of the human hand, outside the bottle."></canvas>
-            <div class="rfx-tabs seg small" role="group" aria-label="Step"><button class="on" aria-pressed="true">1 · Raw human data</button><button aria-pressed="false">2 · Raw, in physics</button><button aria-pressed="false">3 · Whole-motion solve</button></div>
-            <div class="rfx-lens" aria-hidden="true"><canvas></canvas><span>inside the bottle, close up</span></div>
+    <p class="sum">We adapt the human grasp to the robot hand, then search for commands that move the object along its forecast path.</p>
+    <figure class="rw" id="rtWalk">
+          <div class="rw-stage">
+            <canvas aria-label="A recorded human grasp and the refined Wuji reference. Red marks where the tracked fingers pass through the object."></canvas>
+            <canvas class="rw-print" aria-label="Contact transport as a contact print: the person's touch leaves a print on the object, one colour per finger, and each point on the Wuji hand gets a thread to its share of it."></canvas>
+            <div class="rw-clips seg small" role="group" aria-label="Recording"><button data-clip="mustard" class="on" aria-pressed="true">Mustard</button><button data-clip="rubic" aria-pressed="false">Rubik’s cube</button><button data-clip="drill" aria-pressed="false">Drill</button></div>
+            <p class="rt-loading">Loading the recording…</p>
+            <div id="rfFig" hidden>
+              <div class="rfx-lens" aria-hidden="true"><canvas></canvas><span>Inside the object</span></div>
+              <div class="rf-depth" hidden role="group" aria-label="Maximum depth inside the object at this frame" title="The deepest point on each hand at this frame. Zero means no penetration.">
+                <div class="rf-depth-title">Max. depth inside</div>
+                <svg viewBox="0 0 180 116" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="rf-skin">
+                      <stop stop-color="#e6a882"/><stop offset=".65" stop-color="#ffd8b8"/><stop offset="1" stop-color="#f4bd97"/>
+                    </linearGradient>
+                    <linearGradient id="rf-metal">
+                      <stop stop-color="#566576"/><stop offset=".48" stop-color="#a3b3c4"/><stop offset="1" stop-color="#47566a"/>
+                    </linearGradient>
+                    <linearGradient id="rf-object" x2="0" y2="1">
+                      <stop stop-color="#f6e5c6"/><stop offset="1" stop-color="#fffbf4"/>
+                    </linearGradient>
+                    <clipPath id="rf-interior"><rect y="63" width="180" height="53"/></clipPath>
+                    <path id="rf-skin-shape" d="M21 -48 Q21 -18 25 10 Q25 30 29 50 C33 69 60 67 60 48 Q59 30 55 8 Q54 -19 52 -48Z"/>
+                    <rect id="rf-metal-shape" x="119" y="8" width="31" height="55" rx="15"/>
+                    <linearGradient id="rf-fade" x2="0" y2="1">
+                      <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <rect y="63" width="180" height="53" rx="5" fill="url(#rf-object)"/>
+                  <g data-probe="human">
+                    <use href="#rf-skin-shape" fill="url(#rf-skin)" stroke="#c0835d"/>
+                    <path d="M32 34 Q33 29 42 29 Q51 29 52 34 L54 46 Q55 56 46 57 Q36 58 35 49Z" fill="#ffdfcd" stroke="#d79978"/>
+                    <path d="M29 21 Q38 17 48 19 M33 23 Q40 21 45 22" fill="none" stroke="#ba7c52" stroke-linecap="round"/>
+                  </g>
+                  <g data-probe="wuji">
+                    <rect x="122" y="-52" width="25" height="69" rx="5" fill="url(#rf-metal)" stroke="#465569"/>
+                    <use href="#rf-metal-shape" fill="url(#rf-metal)" stroke="#415066"/>
+                    <circle cx="134.5" cy="21" r="9" fill="#c7d2dc" stroke="#49576b" stroke-width="2"/>
+                    <circle cx="134.5" cy="21" r="4" fill="#58677a"/>
+                    <path d="M120 39 Q134 34 149 39 V49 A14.5 14 0 0 1 120 49Z" fill="#354558"/>
+                    <path d="M124 43 H145 M124 47 H145 M125 51 H144" stroke="#7e90a3" stroke-linecap="round"/>
+                  </g>
+                  <g clip-path="url(#rf-interior)">
+                    <use href="#rf-skin-shape" fill="#d93a2b" opacity=".66"/>
+                    <use href="#rf-metal-shape" fill="#1f7fc2" opacity=".92"/>
+                  </g>
+                  <path d="M0 63 H180" stroke="#916937" stroke-width="1.5"/>
+                  <rect width="180" height="15" fill="url(#rf-fade)"/>
+                </svg>
+                <div class="rf-readings"><div>Human<strong></strong></div><div>Wuji<strong></strong></div></div>
+              </div>
+              <div class="rf-controls">
+                <div class="rf-views" role="group" aria-label="Reference refinement">
+                  <button type="button" aria-pressed="true">Raw tracking</button>
+                  <button type="button" aria-pressed="false">Raw in physics</button>
+                  <button type="button" aria-pressed="false">Whole-motion solve</button>
+                </div>
+                <div class="rf-chart">
+                  <div class="rf-legend">
+                    <strong>Penetration depth</strong>
+                    <span class="rf-series"><i></i>Human<i></i>Wuji</span>
+                  </div>
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" min="0" max="209" value="0" aria-label="Reference frame">
+                </div>
+              </div>
+            </div>
+            <p class="rw-key" id="rwKey"></p>
+            <div class="rw-split" aria-hidden="true"><span>Fingertips only</span><span>Bone directions</span></div>
+            <button class="rw-play" id="rwPlay" type="button" aria-label="Pause"></button>
+            <span class="gt-hint rw-hint" aria-hidden="true">drag to turn</span>
+            <span class="rw-hud" aria-hidden="true"></span>
+            <div class="rw-bar" aria-hidden="true"><i id="rwProg"></i></div>
           </div>
-          <p class="rfx-key"></p>
-          <div class="rfx-strip"><span class="rfx-sl">deepest point inside the bottle</span><span class="rfx-lg"><i class="h"></i>human hand<i class="r"></i>Wuji reference</span><canvas aria-hidden="true"></canvas></div>
-          <div class="rfx-scrub"><button class="rfx-play" type="button" aria-label="Pause"></button><input type="range" min="0" max="209" value="0" aria-label="Frame"></div>
+          <ol class="rw-steps" aria-label="Retargeting method">
+            <li>
+              <button type="button" data-s="0" aria-pressed="true" class="on">
+                <span class="n g">
+                  <svg viewBox="0 0 40 40" aria-hidden="true">
+                    <path d="M2 35V27Q18 7 38 22V35Z" fill="var(--rt-warm)"/>
+                    <path d="M2 27Q18 7 38 22" stroke="var(--rt-metal)" stroke-width="1.7"/>
+                    <path class="rt-raw" d="M3 11L10 17L15 27L20 22L25 30L30 18L37 8" stroke="var(--reached)" stroke-width="1.8" stroke-dasharray="2.7 3"/>
+                    <path class="rt-fit" d="M3 11C13 19 25 17 37 8" stroke="var(--rt-blue)" stroke-width="2.9"/>
+                    <g stroke="var(--rt-blue)" fill="var(--card)" stroke-width="1.9">
+                      <circle cx="3.5" cy="11.5" r="2.5"/><circle class="rt-knot" cx="19.25" cy="15.875" r="2.5"/><circle cx="36.5" cy="8.3" r="2.5"/>
+                    </g>
+                  </svg>
+                </span>
+                <span class="t"><b>Reference refinement</b><span>Tracking errors can put fingers inside the object. We optimize all frames together to reduce these overlaps and keep the robot’s motion smooth.</span></span>
+              </button>
+              <div class="rt-actions">
+                <button type="button" class="rt-more" id="rwFingers" aria-pressed="false">Finger alignment<span aria-hidden="true"> →</span></button>
+                <button type="button" class="rt-more" aria-haspopup="dialog" aria-controls="rtShape">Try it on a cube<span aria-hidden="true"> →</span></button>
+              </div>
+            </li>
+            <li>
+              <button type="button" data-s="3" aria-pressed="false">
+                <span class="n g">
+                  <svg viewBox="0 0 40 40" aria-hidden="true">
+                    <path d="M2 4Q11 8 8 20Q5 28 10 36H2" fill="var(--rt-warm)" stroke="var(--rt-edge)" stroke-width="1.4"/>
+                    <path d="M38 4H34Q27 5 30 14L33 23Q34 28 29 36H38" fill="var(--rt-cool)" stroke="var(--rt-metal)" stroke-width="1.5"/>
+                    <path opacity=".48" stroke="var(--rt-blue)" stroke-width="1.8" d="M8 17Q17 9 30 8M7 30Q20 20 32 20"/>
+                    <g class="rt-pairs" stroke="var(--rt-blue)" stroke-width="1.8">
+                      <path pathLength="1" d="M8 10C19 10 20 7 30 8"/>
+                      <path pathLength="1" d="M8 17C20 17 21 20 32 20"/>
+                      <path pathLength="1" d="M7 30C19 30 22 32 31 32"/>
+                    </g>
+                    <g fill="var(--rt-orange)">
+                      <circle cx="8" cy="10" r="3"/><circle cx="8" cy="17" r="3"/><circle cx="7" cy="30" r="3"/>
+                    </g>
+                    <g class="rt-pairs" fill="var(--card)" stroke="var(--rt-blue)" stroke-width="2.3">
+                      <circle cx="30" cy="8" r="2.7"/><circle cx="32" cy="20" r="2.7"/><circle cx="31" cy="32" r="2.7"/>
+                    </g>
+                  </svg>
+                </span>
+                <span class="t"><b>Optimal Contact Transport</b><span>We use unbalanced optimal transport to match contacts on the fingers and palm to points on the robot hand.</span></span>
+              </button>
+              <div class="rt-actions">
+                <button type="button" class="rt-more" aria-haspopup="dialog" aria-controls="rtContact" data-view="rtOffOn">Compare grasps<span aria-hidden="true"> →</span></button>
+                <button type="button" class="rt-more" aria-haspopup="dialog" aria-controls="rtContact" data-view="rtPrint">How we assign contacts<span aria-hidden="true"> →</span></button>
+              </div>
+            </li>
+            <li>
+              <button type="button" data-s="5" aria-pressed="false">
+                <span class="n g">
+                  <svg viewBox="0 0 40 40" aria-hidden="true">
+                    <g class="rt-trials" stroke="var(--rt-edge)" stroke-width="1.6">
+                      <path pathLength="1" d="M5 33Q8 8 21 4"/>
+                      <path pathLength="1" d="M5 33Q17 13 35 20"/>
+                      <path pathLength="1" d="M5 33Q15 23 35 30"/>
+                    </g>
+                    <g fill="var(--rt-edge)">
+                      <circle cx="21" cy="4" r="2"/><circle cx="35" cy="20" r="2"/><circle cx="35" cy="30" r="2"/>
+                    </g>
+                    <circle class="rt-goal" cx="32" cy="9" r="6.5" stroke="var(--rt-orange)" stroke-width="2" fill="var(--rt-warm)"/>
+                    <path class="rt-plan" pathLength="1" d="M5 33Q13 12 32 9" stroke="var(--rt-blue)" stroke-width="2.4"/>
+                    <path class="rt-commit" pathLength="1" d="M5 33Q7 27 11 23" stroke="var(--rt-blue)" stroke-width="4.5"/>
+                    <circle class="rt-hit" cx="32" cy="9" r="2.7" fill="var(--rt-blue)"/><circle cx="5" cy="33" r="3.6" fill="var(--rt-metal)"/>
+                  </svg>
+                </span>
+                <span class="t"><b>Physics-based trajectory optimization</b><span>We keep the object’s target path fixed and test wrist and finger commands in MuJoCo. The translucent hands illustrate trials reconstructed from fingertip positions.</span></span>
+              </button>
+              <button type="button" class="rt-more" aria-haspopup="dialog" aria-controls="rtSearch">Compare runs<span aria-hidden="true"> →</span></button>
+            </li>
+          </ol>
         </figure>
+    <div class="rt-links">
+      <button type="button" class="ow-open" aria-haspopup="dialog" aria-controls="rtHands">
+        <img class="ow-mini" src="static/media/tab_rt4.jpg?v=2" loading="lazy" alt="">
+        <span class="ow-t"><b>Other robot hands</b><small>Wuji 1, Wuji 2.2, Ruka and Inspire</small></span>
+        <span class="ow-arr" aria-hidden="true">→</span>
+      </button>
+      <button type="button" class="ow-open" aria-haspopup="dialog" aria-controls="rtBench">
+        <svg class="ow-mini" aria-hidden="true" viewBox="0 0 52 52">
+          <rect x="8" y="11" width="36" height="7" rx="3.5" fill="#3ea8e5"/>
+          <rect x="8" y="23" width="29.7" height="7" rx="3.5" fill="#8995a8"/>
+          <rect x="8" y="35" width="8" height="7" rx="3.5" fill="#8995a8"/>
+        </svg>
+        <span class="ow-t"><b>Retargeting benchmarks</b><small>50 recordings · 22 objects</small></span>
+        <span class="ow-arr" aria-hidden="true">→</span>
+      </button>
+    </div>
+  </div>
+</section>
 
-          </div>
-          <div class="rt-panel" role="tabpanel" data-rt="1" hidden>
-            <p class="rt-cap">We align every robot bone with the matching human bone, so the robot hand takes the human's shape whatever its finger lengths.</p>
-        <figure class="ho-stage reveal" id="hoStage" data-fit="300" data-fit-zoom="0.88" data-fit-end="#hoFade">
+<dialog id="rtShape" aria-labelledby="rtShapeTitle" class="ow-card rt-dialog">
+  <div class="rt-close"><button type="button" autofocus class="ow-x" aria-label="Close">×</button></div>
+  <h2 id="rtShapeTitle">Finger alignment</h2>
+  <p class="rt-intro">Human and robot fingers differ in length. Matching the direction of each bone helps the robot reproduce the bend of the human fingers.</p>
+  <div id="rtBend">
+    <figure class="ho-stage" id="hoStage">
           <canvas aria-label="A human hand and a Wuji robot hand side by side, each holding a cube. Drag a finger of either hand to bend it, or drag the cube, and the robot hand is retargeted live."></canvas>
           <div class="ho-labels"><span>Human hand <small>drag a finger</small></span><span>Wuji Hand 2.2, retargeted live</span></div>
           <div class="ho-bar">
@@ -405,93 +552,117 @@
               <button data-p="turn">Turn the cube</button>
             </div>
           </div>
-          <p class="ho-hint">Drag a finger to curl it, the cube to move it, anywhere else to turn the view.</p>
+          <p class="ho-hint">Drag a finger to bend it, or move the cube to change the grasp.</p>
         </figure>
         <div class="ho-fade" id="hoFade" aria-live="off"><div class="h">Contact fade <i>φ</i><small>per human fingertip, and how far its tip point is from the cube</small></div></div>
-        <p class="ho-note">Solved live in your browser, kinematics only.</p>
-        <details class="more ho-why"><summary>Why bone directions</summary><p class="ho-credit">We found that the hooked "spider hand" comes from fingertip-only IK on fingers of a different length than the human's, so we match bone directions instead; unlike matching keypoint vectors, no vector has to be rescaled, and the distal error on a flat hand drops from 41° to 5°. The closest related method, <a href="https://arxiv.org/abs/2606.16272">TopoRetarget</a> (Wu et al., CoRL 2026), also uses bone directions, but only as a per-frame warm-up before an interaction-mesh QP, with hard non-penetration and no physics.</p></details>
+        <p class="ho-note">The fingertip weights increase as the fingers approach the cube. This demo shows only the kinematic stage.</p>
+        <details class="more ho-why"><summary>Why bone directions</summary><p class="ho-credit">Matching only the fingertip positions can force a longer finger to curl around the cube. Matching bone directions preserves the shape of the grasp. We give fingertip positions more weight near the surface, with a decay length of 12 mm.</p></details>
+  </div>
+</dialog>
 
-          </div>
-          <div class="rt-panel" role="tabpanel" data-rt="2" hidden>
-            <p class="rt-cap">We use unbalanced optimal transport to match the human's contact points, palm included, to points on the robot hand, so the robot grasps where the human did all around the hand.</p>
-            <div class="otv seg small" role="group" aria-label="View"><button data-v="otPrint" class="on" aria-pressed="true">How it is carried</button><button data-v="otCmp" aria-pressed="false">Off and on</button></div>
-        <figure class="otp reveal" id="otPrint" data-clip="mustard" data-fit-box>
-          <div class="otc-stage otp-stage" data-fit="260" data-fit-zoom="0.84">
-            <canvas aria-label="One moment of a real recording, retargeted onto a Wuji hand. The person's hand presses on the object and lifts away; the object keeps a print of where its bones pressed, one colour per finger. The Wuji hand appears, its finger links tinted the same way, and a thread runs from each point on its bones to the share of the print optimal transport gives it, almost always on the same finger. Then the hand moves from its shape-only pose onto the print and the threads shorten. Drag to turn."></canvas>
-            <div class="otp-clips seg small" role="group" aria-label="Recording"><button data-clip="mustard" class="on" aria-pressed="true">Mustard</button><button data-clip="croissant" aria-pressed="false">Croissant</button></div>
-            <p class="otc-key otp-key" aria-label="Colours: one per finger"><span><i style="background:#5b3fb0"></i>thumb</span><span><i style="background:#9150c0"></i>index</span><span><i style="background:#c8508f"></i>middle</span><span><i style="background:#e7735c"></i>ring</span><span><i style="background:#eea23a"></i>little</span></p>
-            <button class="otc-play" type="button" aria-label="Pause"></button>
-            <div class="otc-bar" aria-hidden="true"><i></i></div>
-          </div>
-          <ol class="otp-steps">
-            <li><button type="button" data-s="0"><span class="n">1</span><span class="t"><b>The touch leaves a print</b><span>Where the person's bones press, the object takes contact mass.</span></span></button></li>
-            <li><button type="button" data-s="1"><span class="n">2</span><span class="t"><b>Each robot point takes its share</b><span>Optimal transport hands the print to points on the Wuji hand's bones; <span data-k="finger">100%</span> stays on the same finger.</span></span></button></li>
-            <li><button type="button" data-s="2"><span class="n">3</span><span class="t"><b>The hand settles onto it</b><span>The solve pulls each point onto its share: <span class="otp-d" data-k="dist">17.7 mm</span>.</span></span></button></li>
-          </ol>
-          <p class="otp-eq" data-s="0" aria-label="The contact transport term: the sum over robot points j of m j squared times the squared distance between r j of q and y star j."><span class="v">E</span> = <span class="sum">&Sigma;<sub>j</sub></span> <span class="tm m"><span class="x"><span class="v">m</span><sub>j</sub><sup>2</sup></span><small>its mass</small></span> <span class="br">&Vert;</span><span class="tm r"><span class="x"><span class="v">r</span><sub>j</sub>(<span class="v">q</span>)</span><small>robot point</small></span> &minus; <span class="tm y"><span class="x"><span class="v">y</span><sup>*</sup><sub>j</sub></span><small>its share</small></span><span class="br">&Vert;</span><sup class="sq">2</sup></p>
-        </figure>
-        <figure class="otc reveal" id="otCmp" hidden data-fit-box>
-          <div class="otc-stage" data-fit="280" data-fit-zoom="0.88">
+<dialog id="rtContact" aria-labelledby="rtContactTitle" class="ow-card rt-dialog">
+  <div class="rt-close"><button type="button" autofocus class="ow-x" aria-label="Close">×</button></div>
+  <h2 id="rtContactTitle">Optimal Contact Transport</h2>
+  <div class="seg rt-switch" role="group" aria-label="Optimal Contact Transport">
+    <button type="button" aria-controls="rtOffOn" aria-pressed="true" class="on">Grasp comparison</button>
+    <button type="button" aria-controls="rtPrint" aria-pressed="false">Contact assignment</button>
+  </div>
+  <div id="rtOffOn">
+    <p class="rt-intro">We retarget the same recording twice, switching only the contact transport term on and off.</p>
+    <figure class="otc" id="otCmp">
+          <div class="otc-stage">
             <canvas aria-label="The same Aria recording retargeted onto a Wuji hand twice, side by side. Left: only the fingertips are matched; the palm's contact is lost and the object slips. Right: our contact transport carries the person's palm and finger contact onto the robot's links and the object is held. Amber marks where the person's hand touches the object, blue where the robot's does. Drag to turn."></canvas>
             <div class="otc-clips seg small" role="group" aria-label="Recording"><button data-clip="box" class="on" aria-pressed="true">Box</button><button data-clip="croissant" aria-pressed="false">Croissant</button></div>
-            <div class="otc-labels" aria-hidden="true"><span><b class="lg">Only the fingertips matched</b><b class="sm">Fingertips only</b></span><span><b class="lg">Ours: contact carried</b><b class="sm">Ours</b></span></div>
+            <div class="otc-labels" aria-hidden="true"><span><b class="lg">Without contact transport</b><b class="sm">Without transport</b></span><span><b class="lg">With contact transport</b><b class="sm">With transport</b></span></div>
             <p class="otc-key"><span><i class="am"></i>where the person touches</span><span><i class="bl"></i>where the robot touches</span></p>
             <button class="otc-play" type="button" aria-label="Pause"></button>
             <div class="otc-bar" aria-hidden="true"><i></i></div>
           </div>
         </figure>
+    <p class="rt-note">Across 50 recordings, the robot tracked the object in 56.0% of trials without contact transport and 72.7% with it.</p>
+  </div>
+  <div id="rtPrint" hidden><figure class="otp" id="otPrint" data-clip="croissant">
+          <div class="otc-stage otp-stage">
+            <canvas aria-label="One moment of a real recording, retargeted onto a Wuji hand. The person's hand presses on the object and lifts away; the object keeps a print of where its bones pressed, one colour per finger. The Wuji hand appears, its finger links tinted the same way, and a thread runs from each point on its bones to the share of the print optimal transport gives it, almost always on the same finger. Then the hand moves from its shape-only pose onto the print and the threads shorten. Drag to turn."></canvas>
+            <div class="otp-clips seg small" role="group" aria-label="Recording"><button data-clip="croissant" class="on" aria-pressed="true">Croissant</button><button data-clip="mustard" aria-pressed="false">Mustard</button></div>
+            <p class="otc-key otp-key" aria-label="Colours: one per finger"><span><i style="background:#5b3fb0"></i>thumb</span><span><i style="background:#9150c0"></i>index</span><span><i style="background:#c8508f"></i>middle</span><span><i style="background:#e7735c"></i>ring</span><span><i style="background:#eea23a"></i>little</span></p>
+            <button class="otc-play" type="button" aria-label="Pause"></button>
+            <div class="otc-bar" aria-hidden="true"><i></i></div>
           </div>
-          <div class="rt-panel" role="tabpanel" data-rt="3" hidden>
-            <p class="rt-cap">We retarget a real Aria recording onto a Wuji hand and stop at each part of our method.</p>
-        <figure class="rw reveal" id="rtWalk" data-fit-box>
-          <div class="rw-stage" data-fit="300" data-fit-zoom="0.88">
-            <canvas aria-label="A real recording, retargeted: a Wuji hand reaches for the object, grasps it and lifts it, with the faint human hand it follows. The run pauses at five moments: the recorded hand inside the object and off it, the shape taken from the human's bones, the fingertip targets fading in near the object, the contacts carried from the human hand to the robot's, and the search over the next second following the target path."></canvas>
-            <canvas class="rw-print" aria-label="Contact transport as a contact print: the person's touch leaves a print on the object, one colour per finger, and each point on the Wuji hand gets a thread to its share of it."></canvas>
-            <div class="rw-clips seg small" role="group" aria-label="Recording"><button data-clip="mustard" class="on" aria-pressed="true">Mustard</button><button data-clip="rubic" aria-pressed="false">Rubik's cube, two hands</button><button data-clip="drill" aria-pressed="false">Drill</button></div>
-            <p class="rw-key" id="rwKey"></p>
-            <div class="rw-split" aria-hidden="true"><span><b class="lg">Only the fingertips matched</b><b class="sm">Fingertips only</b><small>the finger bends in a way the person's does not</small></span><span><b class="lg">Ours, human-like: the bones matched</b><b class="sm">Ours: bones matched</b><small>the finger bends like the person's</small></span><em>the same moment of the recording, before physics</em></div>
-            <button class="rw-play" id="rwPlay" type="button" aria-label="Pause"></button>
-            <span class="gt-hint rw-hint" aria-hidden="true">drag to turn</span>
-            <span class="rw-hud" aria-hidden="true"></span>
-            <div class="rw-bar" aria-hidden="true"><i id="rwProg"></i></div>
-          </div>
-          <div class="rw-side">
-            <p class="rw-grp">Refine the reference</p>
-            <ol class="rw-steps">
-              <li><button data-s="0"><span class="n g"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="5" width="13" height="30" rx="5" fill="#eef1f4" stroke="#c3cad2" stroke-width="1.4"/><g class="gl1"><rect x="8" y="16" width="27" height="8.5" rx="4.25" fill="#e8b593"/><rect class="gl1r" x="8" y="16" width="9" height="8.5" rx="4.25" fill="#d93a2b"/></g></svg></span><span class="t"><b>Clean the recorded hand</b><span>We solve for all frames at once, which pulls the hand out of the object and keeps it touching.</span></span></button>
-                <details class="rw-more"><summary>More</summary><p>We solve for the joint angles of all frames as one nonlinear least-squares problem with five terms: bone directions, fingertips near the object, contact transport, a softplus on signed distances against penetration, and smoothness. Each frame is coupled only to its neighbors, so the solve takes time linear in the trajectory's length. Shown here on the human hand: only its finger joints move, the wrist and the hand's shape stay as recorded.</p></details></li>
-            </ol>
-            <p class="rw-grp">Human-like contact first</p>
-            <ol class="rw-steps" start="2">
-              <li><button data-s="1"><span class="n g"><svg viewBox="0 0 40 40" aria-hidden="true"><polyline points="6,32 15,24 25,17 34,9" fill="none" stroke="#e08a52" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><g class="gl2"><polyline points="6,32 15,24 25,17 34,9" fill="none" stroke="#1f7fc2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0.1 0"/><circle cx="15" cy="24" r="1.9" fill="#1f7fc2"/><circle cx="25" cy="17" r="1.9" fill="#1f7fc2"/></g></svg></span><span class="t"><b>Human-like shape from bone directions</b><span>We align every robot bone with the matching human bone, so the Wuji hand keeps the human's shape.</span></span></button></li>
-              <li><button data-s="2"><span class="n g"><svg viewBox="0 0 40 40" aria-hidden="true"><line x1="4" y1="33" x2="36" y2="33" stroke="#b9c0c8" stroke-width="2" stroke-linecap="round"/><circle class="gl3" cx="20" cy="27" r="4.6" fill="#f2a93b"/></svg></span><span class="t"><b>Contact fade</b><span>We weight each fingertip by φ = exp(−d / 12 mm), so the tips matter near contact.</span></span></button></li>
-              <li><button data-s="3"><span class="n g"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="4" width="30" height="7" rx="3.5" fill="#434b57"/><g class="gl4" fill="none" stroke-width="1.4" stroke-linecap="round"><line x1="11" y1="8" x2="10" y2="31" stroke="#9150c0"/><line x1="20" y1="8" x2="20" y2="31" stroke="#c8508f"/><line x1="29" y1="8" x2="30" y2="31" stroke="#eea23a"/></g><ellipse cx="10" cy="32" rx="5" ry="2.6" fill="#9150c0"/><ellipse cx="20" cy="32" rx="5" ry="2.6" fill="#c8508f"/><ellipse cx="30" cy="32" rx="5" ry="2.6" fill="#eea23a"/><circle cx="11" cy="8" r="1.8" fill="#fff"/><circle cx="20" cy="8" r="1.8" fill="#fff"/><circle cx="29" cy="8" r="1.8" fill="#fff"/></svg></span><span class="t"><b>Contact transport</b><span>We match the human's contacts, palm included, to the robot hand.</span></span></button></li>
-            </ol>
-            <p class="rw-grp">Physical search on the CPU</p>
-            <ol class="rw-steps" start="5">
-              <li><button data-s="5"><span class="n g"><svg viewBox="0 0 40 40" aria-hidden="true"><g class="gl5" stroke-linecap="round" fill="none"><path d="M6 21 C16 15 24 6 35 5" stroke="#8a929c" stroke-width="1.2"/><path d="M6 21 C16 18 25 12 35 11" stroke="#8a929c" stroke-width="1.2"/><path d="M6 21 C16 20 25 17 35 17" stroke="#8a929c" stroke-width="1.2"/><path d="M6 21 C16 22 25 26 35 28" stroke="#8a929c" stroke-width="1.2"/><path d="M6 21 C16 24 24 31 35 34" stroke="#8a929c" stroke-width="1.2"/><path d="M6 21 C16 21 25 22 35 22" stroke="#d93a2b" stroke-width="2.2"/></g><circle cx="6" cy="21" r="2.6" fill="#434b57"/></svg></span><span class="t"><b>Receding-horizon search</b><span>We roll out 64 candidates for 6 iterations over 1 s and commit the first 0.15 s of the best plan.</span></span></button></li>
-            </ol>
-          </div>
-        </figure>
-          </div>
-        </div>
+          <ol class="otp-steps">
+            <li><button type="button" data-s="0"><span class="n">1</span><span class="t"><b>Human contacts</b><span>Each color marks where a finger touches the object.</span></span></button></li>
+            <li><button type="button" data-s="1"><span class="n">2</span><span class="t"><b>Contact assignment</b><span>We assign contact mass to the robot hand. <span data-k="finger">100%</span> stays on the same finger.</span></span></button></li>
+            <li><button type="button" data-s="2"><span class="n">3</span><span class="t"><b>Grasp refinement</b><span>Distance to the assigned contacts is <span class="otp-d" data-k="dist">17.7 mm</span>.</span></span></button></li>
+          </ol>
+          <p class="otp-eq" data-s="0" aria-label="The contact transport term: the sum over robot points j of m j squared times the squared distance between r j of q and y star j."><span class="v">E</span> = <span class="sum">&Sigma;<sub>j</sub></span> <span class="tm m"><span class="x"><span class="v">m</span><sub>j</sub><sup>2</sup></span><small>its mass</small></span> <span class="br">&Vert;</span><span class="tm r"><span class="x"><span class="v">r</span><sub>j</sub>(<span class="v">q</span>)</span><small>robot point</small></span> &minus; <span class="tm y"><span class="x"><span class="v">y</span><sup>*</sup><sub>j</sub></span><small>its share</small></span><span class="br">&Vert;</span><sup class="sq">2</sup></p>
+        </figure></div>
+</dialog>
+
+<dialog id="rtSearch" aria-labelledby="rtSearchTitle" class="ow-card rt-dialog">
+  <div class="rt-close"><button type="button" autofocus class="ow-x" aria-label="Close">×</button></div>
+  <h2 id="rtSearchTitle">Physics-based trajectory optimization</h2>
+  <p class="rt-intro">We start both simulations from the same grasp. In the optimized run, we adjust the Wuji hand’s commands to reproduce the object’s motion in the human recording.</p>
+  <figure class="rt-movie" id="optVid">
+    <div class="seg small h5-clips" role="group" aria-label="Recording"><button type="button" aria-pressed="true" class="on" data-k="mustard">Mustard</button><button type="button" aria-pressed="false" data-k="rubic">Rubik's cube</button><button type="button" aria-pressed="false" data-k="croissant">Croissant</button><button type="button" aria-pressed="false" data-k="remote">Remote</button></div>
+    <div class="rt-film">
+      <div class="rt-panels">
+        <div class="rt-labels rt-human"><span>Human recording</span><span>Tracked hand (MANO)</span></div>
+        <div class="rt-strip"><video muted loop playsinline preload="none" poster="static/media/opt_mustard.jpg" src="static/media/opt_mustard.mp4?v=20261124051318" aria-label="Human recording, tracked MANO hand and Wuji Hand 2.2 without and with optimization."></video></div>
+        <div class="rt-labels rt-robots"><span>Without optimization</span><span>With optimization</span></div>
+        <canvas width="960" height="480" aria-hidden="true"></canvas>
       </div>
-      <div class="page" data-title="With and without the optimizer" data-thumb="static/media/tab_rt2.svg?v=4">
-        <figure class="hands5 opt3 reveal" id="optVid">
-          <div class="seg small h5-clips" role="group" aria-label="Recording"><button type="button" class="on" data-k="mustard">Mustard</button><button type="button" data-k="rubic">Rubik's cube</button><button type="button" data-k="croissant">Croissant</button><button type="button" data-k="remote">Remote</button></div>
-          <div class="h5-names" aria-hidden="true"><span>Recording (RGB)</span><span>Person (MANO)</span><span>Without the optimizer</span><span>With the optimizer</span></div>
-          <div class="h5-scroll"><div class="media"><video muted loop playsinline preload="none" data-auto poster="static/media/opt_mustard.jpg" src="static/media/opt_mustard.mp4?v=20261124051318" aria-label="A real Aria recording: the RGB video, the person's tracked MANO hands, and Wuji Hand 2.2 in physics without the optimizer, which leaves the object behind, and with it, which carries the object as the person did."></video></div></div>
-        </figure>
+      <div class="vla-transport">
+        <button type="button" aria-label="Play comparison" class="vla-play">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M5 3v14l12-7z"/></svg>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" hidden><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg>
+        </button>
+        <input type="range" min="0" max="7" step="0.033333" value="0" aria-label="Seek recording">
+        <span class="vla-time">0:00 / 0:07</span>
+        <button class="vla-replay" type="button" aria-label="Restart comparison">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a7.1 7.1 0 1 1 .7 5M3 3v5h5"/></svg>
+        </button>
       </div>
-      <div class="page" data-title="Baselines and ablations" data-thumb="static/media/tab_rt3.svg?v=2">
-          <div class="stats" data-tone="robot">
-            <div class="kn"><b class="num" data-target="72.7" data-decimals="1" data-suffix="%">72.7%</b><span>of recordings tracked</span></div>
-            <div class="kn"><b class="num" data-target="3.9" data-decimals="1" data-suffix="×">3.9×</b><span>faster than SPIDER</span></div>
-            <div class="kn"><b class="num" data-target="2.2" data-decimals="1" data-suffix=" min">2.2 min</b><span>per clip, on a CPU</span></div>
-            <div class="kn"><b class="num" data-target="0">0</b><span>GPUs</span></div>
+    </div>
+  </figure>
+  <p class="rt-note">At each step, we sample 64 one-second sequences of hand commands, refine them over six rounds and execute the first 0.15 seconds of the best plan.</p>
+</dialog>
+
+<dialog id="rtHands" aria-labelledby="rtHandsTitle" class="ow-card rt-dialog">
+  <div class="rt-close"><button type="button" autofocus class="ow-x" aria-label="Close">×</button></div>
+  <h2 id="rtHandsTitle">Other robot hands</h2>
+  <p class="rt-intro">We use the same settings to retarget each human recording to four different robot hands in simulation.</p>
+  <figure class="rt-movie" id="hands5">
+    <div class="seg small h5-clips" role="group" aria-label="Recording"><button type="button" aria-pressed="true" class="on" data-k="mustard">Mustard</button><button type="button" aria-pressed="false" data-k="drill">Drill</button><button type="button" aria-pressed="false" data-k="rubic">Rubik's cube</button><button type="button" aria-pressed="false" data-k="dumbbell">Dumbbell</button><button type="button" aria-pressed="false" data-k="bowl">Bowl</button><button type="button" aria-pressed="false" data-k="remote">Remote</button></div>
+    <div class="rt-film">
+      <div class="rt-labels"><span>Human</span><span>Wuji 1</span><span>Wuji 2.2</span><span>Ruka</span><span>Inspire</span></div>
+      <div class="rt-strip"><video muted loop playsinline preload="none" poster="static/media/hands_mustard.jpg" src="static/media/hands_mustard.mp4?v=20261124051318" aria-label="A real recording of a person handling an object, and the same motion retargeted onto Wuji 1, Wuji 2.2, Ruka and Inspire hands in physics, side by side."></video><canvas width="480" height="408" aria-hidden="true"></canvas></div>
+      <div class="vla-transport">
+        <button type="button" aria-label="Play comparison" class="vla-play">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M5 3v14l12-7z"/></svg>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" hidden><path d="M4 3h4v14H4zm8 0h4v14h-4z"/></svg>
+        </button>
+        <input type="range" min="0" max="7" step="0.033333" value="0" aria-label="Seek recording">
+        <span class="vla-time">0:00 / 0:07</span>
+        <button class="vla-replay" type="button" aria-label="Restart comparison">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a7.1 7.1 0 1 1 .7 5M3 3v5h5"/></svg>
+        </button>
+      </div>
+    </div>
+    <label class="rt-hand">Robot hand <select><option value="1">Wuji 1</option><option value="2" selected>Wuji 2.2</option><option value="3">Ruka</option><option value="4">Inspire</option></select></label>
+  </figure>
+</dialog>
+
+<dialog id="rtBench" aria-labelledby="rtBenchTitle" class="ow-card rt-dialog">
+  <div class="rt-close"><button type="button" autofocus class="ow-x" aria-label="Close">×</button></div>
+  <h2 id="rtBenchTitle">Retargeting benchmarks</h2>
+  <div class="stats" data-tone="robot">
+            <div class="kn"><b class="num">72.7%</b><span>of recordings tracked</span></div>
+            <div class="kn"><b class="num">3.9×</b><span>faster than SPIDER in the physical stage</span></div>
+            <div class="kn"><b class="num">2.2 min</b><span>per 7 s clip on a 32-core CPU</span></div>
+            <div class="kn"><b class="num">0</b><span>GPUs</span></div>
           </div>
-        <p class="gen-lede">We retarget 50 real recordings of everyday human play (7 s each, 22 objects) onto a floating Wuji hand. A recording is tracked if the object stays within 5 cm of the recording on at least 90% of frames. Our retargeter tracks most of the recordings, and both stages contribute.</p>
-        <div class="f5 reveal">
+        <p class="rt-intro">We retargeted 50 seven-second recordings of people handling 22 objects to a floating Wuji hand in simulation. We counted a recording as tracked if the object stayed within 5 cm of its recorded position for at least 90% of frames.</p>
+        <div class="f5">
           <div class="f5c">
             <h4>Baselines, 50 recordings</h4>
             <div class="f5h"><span>kinematic + physical stage</span><span>tracked (%) ↑</span><span>bone error ↓</span></div>
@@ -499,7 +670,7 @@
             <p class="f5n">Bone error: the median angle between the robot's and the human's bones.</p>
           </div>
           <div class="f5c">
-            <h4>Baselines, 10 recordings</h4>
+            <h4>Baselines, 10-recording subset</h4>
             <div class="f5h"><span></span><span>tracked ↑</span><span>object error ↓</span></div>
             <div class="fr ours"><span class="n">Ours</span><span class="b"><i style="width:60.0%"></i></span><span class="v">60%</span><span class="b"><i style="width:18.0%"></i></span><span class="v">18 mm</span></div><div class="fr"><span class="n">SPIDER</span><span class="b"><i style="width:0.0%"></i></span><span class="v">0%</span><span class="b"><i style="width:45.0%"></i></span><span class="v">45 mm</span></div><div class="fr"><span class="n">Do as I Do</span><span class="b"><i style="width:10.0%"></i></span><span class="v">10%</span><span class="b"><i style="width:93.0%"></i></span><span class="v">93 mm</span></div><div class="fr"><span class="n">GRASP</span><span class="b"><i style="width:10.0%"></i></span><span class="v">10%</span><span class="b"><i style="width:45.0%"></i></span><span class="v">45 mm</span></div>
             <p class="f5n">We run each method once; Do as I Do and GRASP take hours per recording. GRASP gives no result on one, counted as not tracked. Object error: median.</p>
@@ -513,26 +684,26 @@
           <div class="f5c">
             <h4>Time per 7 s clip</h4>
             <div class="fr ours"><span class="n">Ours<small>32-core CPU</small></span><span class="b log"><i style="width:19.2%"></i></span><span class="v">2.2 min</span></div><div class="fr"><span class="n">SPIDER<small>RTX A6000</small></span><span class="b log"><i style="width:36.9%"></i></span><span class="v">8.7 min</span></div><div class="fr"><span class="n">TopoRetarget + ours<small>both stages</small></span><span class="b log"><i style="width:17.3%"></i></span><span class="v">1.9 min</span></div><div class="fr"><span class="n">Do as I Do<small>RTX A6000</small></span><span class="b log"><i style="width:74.8%"></i></span><span class="v">2.7 h</span></div><div class="fr"><span class="n">GRASP<small>RTX A6000</small></span><span class="b log"><i style="width:73.2%"></i></span><span class="v">2.4 h</span></div><div class="fr"><span class="n">DexMachina<small>5000 epochs</small></span><span class="b log"><i style="width:100.0%"></i></span><span class="v">19 h</span></div>
-            <p class="f5n">Ours and SPIDER: the physical stage; Do as I Do and GRASP: one clip each, alone on the GPU. Our runs are bit-exact at any thread count.</p>
+            <p class="f5n">We timed the physical stage for our method on a 32-core CPU and SPIDER on an RTX A6000. Do as I Do and GRASP each ran one clip with exclusive use of the GPU.</p>
           </div>
         </div>
 
         <details class="more">
-          <summary><span class="more-l">Details</span><span class="more-h">the full recipe, a bimanual task</span></summary>
+          <summary><span class="more-l">Details</span><span class="more-h">kinematic fit and physical search</span></summary>
           <div class="more-body">
-        <h4 class="recipe-h">The full recipe</h4>
+        <h4 class="recipe-h">Retargeting procedure</h4>
         <div class="pipe ten" id="pipe">
           <div class="st"><span class="i">01</span><h5>Reached reference</h5><p>The BC-commanded MANO hand is played in the MANO simulator; the hand it reaches, not the raw command, is the reference.</p></div>
           <div class="st"><span class="i">02</span><h5>Bone directions</h5><p>Each robot bone points where the human bone points, so the hand keeps the human's shape whatever its finger lengths.</p></div>
           <div class="st"><span class="i">03</span><h5>Contact fade</h5><p>Fingertip targets fade in near the object, exp(−d / 12 mm). No thresholds, no contact labels.</p></div>
-          <div class="st"><span class="i">04</span><h5>Distances, not contacts</h5><p>A softplus on pairwise signed distances keeps fingers out of the object and apart; touching fingers rest on it.</p></div>
+          <div class="st"><span class="i">04</span><h5>Surface distances</h5><p>A softplus on pairwise signed distances keeps fingers out of the object and apart; touching fingers rest on it.</p></div>
           <div class="st"><span class="i">05</span><h5>Whole motion at once</h5><p>All frames in one least-squares problem, smoothness as a cost. Block-banded Gauss–Newton, linear in length.</p></div>
           <div class="st"><span class="i">06</span><h5>Contact transport</h5><p>Unbalanced optimal transport carries the human's contact, palm and phalanges included, onto the robot's links.</p></div>
           <div class="st cpu"><span class="i">07</span><h5>Feedforward</h5><p>Inverse dynamics without contact, clipped to the actuator limits, so servos make the planned motion.</p></div>
           <div class="st cpu"><span class="i">08</span><h5>Static friction</h5><p>An elliptic friction cone and 2 noslip iterations, so the object no longer creeps out of a still hand. (impratio 10 comes with the first Wuji scene.)</p></div>
-          <div class="st cpu"><span class="i">09</span><h5>Calm CEM + recovery</h5><p>1 s horizon, 0.15 s commit, 64 × 6. Exploration shrinks with distance to the object (3 % in the air), corrections are C² splines with 1/f² noise, so the hand stays human-like. If the object slips 6 cm, restore an earlier state and search harder.</p></div>
+          <div class="st cpu"><span class="i">09</span><h5>CEM and recovery</h5><p>1 s horizon, 0.15 s commit, 64 × 6. Exploration shrinks with distance to the object (3 % in the air), corrections are C² splines with 1/f² noise, so the hand stays human-like. If the object slips 6 cm, restore an earlier state and search harder.</p></div>
         </div>
-        <div class="facts reveal">
+        <div class="facts">
           <div class="fact"><div class="v">12<small> mm</small></div><div class="l">contact fade length σ<sub>c</sub>; no thresholds, no contact labels</div></div>
           <div class="fact"><div class="v">O(T)</div><div class="l">whole-motion solve: block-banded Gauss–Newton, one banded Cholesky per step</div></div>
           <div class="fact"><div class="v">64 × 6</div><div class="l">candidates × iterations per 1 s window, 0.15 s committed</div></div>
@@ -540,31 +711,38 @@
         </div>
           </div>
         </details>
-      </div>
-      <div class="page" data-title="Other robot hands" data-thumb="static/media/tab_rt4.jpg?v=2">
-        <p class="gen-lede">We run the same retargeter, with the same settings, on four robot hands, and carry real Aria recordings onto each of them in physics.</p>
-        <figure class="hands5 reveal" id="hands5">
-          <div class="seg small h5-clips" role="group" aria-label="Recording"><button type="button" class="on" data-k="mustard">Mustard</button><button type="button" data-k="drill">Drill</button><button type="button" data-k="rubic">Rubik's cube</button><button type="button" data-k="dumbbell">Dumbbell</button><button type="button" data-k="bowl">Bowl</button><button type="button" data-k="remote">Remote</button></div>
-          <div class="h5-names" aria-hidden="true"><span>Person</span><span>Wuji 1</span><span>Wuji 2.2</span><span>Ruka</span><span>Inspire</span></div>
-          <div class="h5-scroll"><div class="media"><video muted loop playsinline preload="none" data-auto poster="static/media/hands_mustard.jpg" src="static/media/hands_mustard.mp4?v=20261124051318" aria-label="A real recording of a person handling an object, and the same motion retargeted onto Wuji 1, Wuji 2.2, Ruka and Inspire hands in physics, side by side."></video></div></div>
-        </figure>
-      </div>
-    </div>
-  </div>
-</section>
+</dialog>
 
 
 
 <!-- ========================================================= ROBOTS -->
 <section class="sec" id="robots">
   <div class="wrap">
-    <h2>Deployment</h2>
-    <p class="sum">We train one BC policy per task on human demonstrations and compare deploying it directly with deploying it through Foretargeting, on tasks such as writing with a marker and sweeping with a brush.</p>
-    <p class="lede">In the real world, we use two Franka arms facing each other with Wuji Hand 2.2 hands; in simulation, floating hands. We collect all task-specific data strictly with the human embodiment and retarget it at deployment time; we use no robot during training.</p>
+    <h2>One method, many tasks</h2>
+    <div class="gallery-tools">
+      <div class="seg gallery-filter" role="group" aria-label="Filter deployments">
+        <button type="button" class="on" aria-pressed="true" data-kind="all">All 18</button>
+        <button type="button" aria-pressed="false" data-kind="real">Real robot · 6</button>
+        <button type="button" aria-pressed="false" data-kind="sim">Simulation · 12</button>
+      </div>
+      <button class="ow-open" id="bcOpen" type="button" aria-haspopup="dialog" aria-controls="target">
+        <span class="ow-mini" aria-hidden="true"></span>
+        <span class="ow-t"><b>See how we generate BC data</b><small>12 simulated tasks · 6 real-world tasks</small></span>
+        <span class="ow-arr" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <button type="button" class="gallery-switch" aria-controls="task-gallery" aria-expanded="false">Show task grid</button>
+    <div class="deploy-views">
     <figure class="dg" id="dgGlobe">
     <div class="dg-stage"><canvas aria-label="A globe covered with small windows, each playing one deployment: real-robot trials in amber frames, simulated runs in blue. It spins on the raised index finger of a Wuji hand."></canvas><span class="dg-tip" hidden></span><span class="gt-hint">drag to spin</span></div>
-    <figcaption><b>Every deployment, one world.</b> Real-robot trials <i class="dg-k real"></i> and simulated runs <i class="dg-k sim"></i> on a globe a Wuji hand spins. Drag to spin; click a clip to see it large, with the baselines beside it.</figcaption>
+
+      <figcaption><i class="dg-k real"></i> Real robot <i class="dg-k sim"></i> Simulation</figcaption>
     </figure>
+    <div id="task-gallery">
+      <div class="real-picks" aria-label="Real robot tasks"></div>
+      <div class="vg sim"></div>
+    </div>
+    </div>
     <div class="deploy">
       <div class="dg-pop" id="dgPop" hidden role="dialog" aria-modal="true" aria-label="Deployment clips">
         <div class="dg-pop-card">
@@ -620,18 +798,18 @@
           </div>
           <div class="dg-sim">
               <h3 class="gen-h">Simulation</h3>
-              <p class="gen-lede">We deploy the same BC policies on manosim, the hand that generated the data, and on a floating Wuji Hand 2.2. Pick a task.</p>
+              <p class="gen-lede">Selected simulation clips. Playback speeds vary.</p>
               <div class="simg" id="simGallery">
                 <label class="simg-pick"><span>Task</span><select aria-label="Simulated task"><option value="light_bulb" selected>Light bulb</option><option value="bottle_open">Bottle open</option><option value="teddy_box">Teddy box</option><option value="wipe_stain">Wipe stain</option><option value="pen_writing">Pen writing</option><option value="cube_bowl">Cube bowl</option><option value="tomato_cutting">Tomato cutting</option><option value="maras_icecream">Maraş ice cream</option><option value="coat_rack">Coat rack</option><option value="wipe_spray">Wipe spray</option><option value="turkish_coffee">Turkish coffee</option><option value="dough_rolling">Dough rolling</option></select></label>
                 <div class="simg-tabs" hidden role="group" aria-label="Simulated task"><button type="button" data-k="light_bulb" class="on">Light bulb</button><button type="button" data-k="bottle_open">Bottle open</button><button type="button" data-k="teddy_box">Teddy box</button><button type="button" data-k="wipe_stain">Wipe stain</button><button type="button" data-k="pen_writing">Pen writing</button><button type="button" data-k="cube_bowl">Cube bowl</button><button type="button" data-k="tomato_cutting">Tomato cutting</button><button type="button" data-k="maras_icecream">Maraş ice cream</button><button type="button" data-k="coat_rack">Coat rack</button><button type="button" data-k="wipe_spray">Wipe spray</button><button type="button" data-k="turkish_coffee">Turkish coffee</button><button type="button" data-k="dough_rolling">Dough rolling</button></div>
                 <div class="seg small simg-meth" role="group" aria-label="Method"><button type="button" class="on" data-m="wuji_fore">Foretargeting · Wuji</button><button type="button" data-m="mano_fore">Foretargeting · human hand</button><button type="button" data-m="state_bc">State BC</button><button type="button" data-m="action_bc">Action BC (oracle)</button></div>
                 <div class="simg-grid">
-                <figure class="simg-main wuji_fore"><div class="media"><video muted loop playsinline preload="none" data-auto poster="static/media/sim/light_bulb_wuji_fore.jpg" src="static/media/sim/light_bulb_wuji_fore.mp4" aria-label="Foretargeting, Wuji Hand 2.2, in simulation."></video><span class="spd">2×</span></div><figcaption><b>Foretargeting</b> · Wuji Hand 2.2</figcaption></figure>
+                <figure class="simg-main wuji_fore"><div class="media"><video controls muted loop playsinline preload="none" data-auto poster="static/story/best12/light_bulb.jpg" src="static/story/best12/light_bulb.mp4" aria-label="Foretargeting, Wuji Hand 2.2, in simulation."></video><span class="spd" hidden></span></div><figcaption><b>Foretargeting</b> · Wuji Hand 2.2</figcaption></figure>
                 <figure class="simg-card mano_fore"><div class="media"><video muted loop playsinline preload="none" data-auto poster="static/media/sim/light_bulb_mano_fore.jpg" src="static/media/sim/light_bulb_mano_fore.mp4" aria-label="Foretargeting, simulated human hand, in simulation."></video><span class="spd">2×</span></div><figcaption><b>Foretargeting</b> · simulated human hand</figcaption></figure>
                 <figure class="simg-card state_bc"><div class="media"><video muted loop playsinline preload="none" data-auto poster="static/media/sim/light_bulb_state_bc.jpg" src="static/media/sim/light_bulb_state_bc.mp4" aria-label="State BC, simulated human hand, in simulation."></video><span class="spd">2×</span></div><figcaption><b>State BC</b> · simulated human hand</figcaption></figure>
                 <figure class="simg-card action_bc"><div class="media"><video muted loop playsinline preload="none" data-auto poster="static/media/sim/light_bulb_action_bc.jpg" src="static/media/sim/light_bulb_action_bc.mp4" aria-label="Action BC, an oracle, simulated human hand, in simulation."></video><span class="spd" hidden>1×</span></div><figcaption><b>Action BC (oracle)</b> · simulated human hand</figcaption></figure>
                 </div>
-                <script type="application/json" class="simg-data">{"light_bulb":{"wuji_fore":{"speed":4,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":2,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":4,"ar":"16 / 9"},"action_bc":{"speed":4,"ar":"16 / 9"}},"bottle_open":{"wuji_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"teddy_box":{"wuji_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"wipe_stain":{"wuji_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"pen_writing":{"wuji_fore":{"speed":2,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":4,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":2,"ar":"16 / 9"},"action_bc":{"speed":4,"ar":"16 / 9"}},"cube_bowl":{"wuji_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"tomato_cutting":{"wuji_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"maras_icecream":{"swap":true,"wuji_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"coat_rack":{"wuji_fore":{"speed":2,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":2,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":2,"ar":"16 / 9"},"action_bc":{"speed":2,"ar":"16 / 9"}},"wipe_spray":{"wuji_fore":{"speed":2,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":2,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":2,"ar":"16 / 9"},"action_bc":{"speed":2,"ar":"16 / 9"}},"turkish_coffee":{"wuji_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"dough_rolling":{"wuji_fore":{"speed":8,"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":8,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":4,"ar":"16 / 9"}}}</script>
+                <script type="application/json" class="simg-data">{"light_bulb":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":2,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":4,"ar":"16 / 9"},"action_bc":{"speed":4,"ar":"16 / 9"}},"bottle_open":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"teddy_box":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"wipe_stain":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"pen_writing":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":4,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":2,"ar":"16 / 9"},"action_bc":{"speed":4,"ar":"16 / 9"}},"cube_bowl":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"tomato_cutting":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"maras_icecream":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"coat_rack":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":2,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":2,"ar":"16 / 9"},"action_bc":{"speed":2,"ar":"16 / 9"}},"wipe_spray":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":2,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":2,"ar":"16 / 9"},"action_bc":{"speed":2,"ar":"16 / 9"}},"turkish_coffee":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":1,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":1,"ar":"16 / 9"}},"dough_rolling":{"wuji_fore":{"ar":"16 / 9","w":"760px"},"mano_fore":{"speed":8,"ar":"16 / 9","w":"760px"},"state_bc":{"speed":1,"ar":"16 / 9"},"action_bc":{"speed":4,"ar":"16 / 9"}}}</script>
               </div>
           </div>
         </div>
@@ -642,9 +820,26 @@
 
 <section class="sec alt" id="results">
   <div class="wrap">
-    <h2>Results</h2>
-    <p class="sum">Foretargeting outperforms every baseline at every stage of every real task; in simulation, it recovers most of the force gap without the commanded actions and closes the embodiment gap at the same time.</p>
-    <div class="dg-wrap" data-squeeze>
+    <h2>Success with Foretargeting</h2>
+    <p class="summary">Select a result to inspect the trials for each method.</p>
+    <div class="scores">
+      <div class="scores-key" aria-hidden="true"><span>Experiment</span><span>Baseline</span><span>+ Foretargeting</span></div>
+      <button type="button" data-score="real">
+        <span>Real robot<small>BC · final stage · 6 tasks · 120 trials</small></span><span>28.3%</span><strong>58.3%</strong><i aria-hidden="true">↘</i>
+      </button>
+      <button type="button" data-score="sim">
+        <span>Human hand<small>State BC · simulation · 12 tasks · 1,001 trials</small></span><span>34.1%</span><strong>48.2%</strong><i aria-hidden="true">↘</i>
+      </button>
+      <button type="button" data-score="sim">
+        <span>Wuji Hand 2.2<small>State BC + IK · simulation · 12 tasks · 1,001 trials</small></span><span>0.1%</span><strong>58.0%</strong><i aria-hidden="true">↘</i>
+      </button>
+      <button type="button" data-score="vla">
+        <span>EgoVLA<small>Simulation · 8 tasks · 960 matched starts</small></span><span>50.83%</span><strong>64.48%</strong><i aria-hidden="true">↘</i>
+      </button>
+    </div>
+    <p class="under">Success rates pool all trials for each method. For Wuji Hand 2.2, Foretargeting replaces inverse kinematics (IK).</p>
+    <details class="explore"><summary>All methods and task-level results</summary>
+    <div class="dg-wrap">
       <div class="dg-side">
         <div class="seg small dg-seg" role="group" aria-label="Results"><button type="button" class="on" data-r="real">Real robot</button><button type="button" data-r="sim">Simulation</button></div>
         <div class="rates">
@@ -692,8 +887,8 @@
         </div>
       </div>
       </div>
-      <div class="dg-tasks"></div>
     </div>
+    </details>
   </div>
 </section>
 
@@ -701,7 +896,7 @@
 <section class="sec" id="vla" aria-labelledby="vla-heading">
   <div class="wrap">
     <h2 id="vla-heading">A plug-in for existing policies</h2>
-    <p class="sum">We use Foretargeting with both our behavior cloning policies and EgoVLA, a vision-language-action policy. We keep EgoVLA’s weights fixed and adjust how the robot executes its plan.</p>
+    <p class="sum">We also used Foretargeting with EgoVLA, a vision-language-action policy. We kept EgoVLA’s weights fixed and adjusted only how the robot executed its plan.</p>
     <figure class="vla-compare">
       <div class="vla-tasks" role="group" aria-label="Choose a matched trial" hidden>
         <button type="button" data-clip="mug" aria-pressed="true" data-outcome="The mug stays on its side on the left and turns upright on the right.">Flip mug</button>
@@ -763,10 +958,10 @@
   </div>
 </section>
 
-<!-- ========================================================= TARGET -->
-<section class="sec alt" id="target">
-  <div class="wrap">
-    <h2>Producing BC Data</h2>
+<!-- BC demonstrations, opened from the deployment gallery -->
+<dialog class="ow-card" id="target" aria-labelledby="bcTitle">
+    <div class="bc-close"><button class="ow-x" type="button" aria-label="Close" autofocus>×</button></div>
+    <h2 id="bcTitle">Producing BC Data</h2>
     <p class="sum">We produced 12 dexterous tasks in simulation and 6 on the real robot, with human demonstrations only. For each, we train an object-centric BC policy on point clouds of the object's surface, so it can act on a forecast pose as well as a tracked one.</p>
 
     <!-- the two ways the BC demos are made, as one stage with two tabs -->
@@ -774,8 +969,8 @@
       <div class="rt-tabbar" role="tablist" aria-label="How the demos are made"><button type="button" role="tab" data-rt="0" class="on" aria-selected="true"><span class="i">1</span>Markov experts, in simulation</button><button type="button" role="tab" data-rt="1" aria-selected="false"><span class="i">2</span>MimicGen, for the real robot</button></div>
       <div class="rt-panel" role="tabpanel" data-rt="0">
         <p class="rt-cap">In simulation, we build 12 dexterous tasks for manosim with agentic AI tools, and inject noise while generating their demonstrations so that they include recoveries.</p>
-    <figure class="gt reveal" id="genTake" data-fit-box>
-      <div class="gt-stage" data-fit="250" data-fit-zoom="0.88" data-fit-end="#bcMore">
+    <figure class="gt" id="genTake">
+      <div class="gt-stage">
         <canvas aria-label="One generated take replayed in its physics: two MANO capsule hands, a cube and a bowl; green dots are where the fingers touch the cube."></canvas>
         <span class="gt-event">event: the cube is dropped · labels off</span>
         <span class="gt-hint">drag to turn</span>
@@ -857,14 +1052,13 @@
     </div>
       </div>
     </details>
-    <figure class="gen-video reveal" data-fit-box>
-      <div class="media" data-fit="300" data-fit-mode="width"><video muted loop playsinline preload="none" data-auto poster="static/media/mimicgen_real2sim.jpg" src="static/media/mimicgen_real2sim.mp4" aria-label="A human apple-to-bowl-and-pour demo lifted into simulation: the fused depth point cloud of the rig, the tracked MANO hands and the fitted apple and bowl, played back in a 3D viewer."></video></div>
+    <figure class="gen-video">
+      <div class="media"><video muted loop playsinline preload="none" data-auto poster="static/media/mimicgen_real2sim.jpg" src="static/media/mimicgen_real2sim.mp4" aria-label="A human apple-to-bowl-and-pour demo lifted into simulation: the fused depth point cloud of the rig, the tracked MANO hands and the fitted apple and bowl, played back in a 3D viewer."></video></div>
       <figcaption>The human demo after real2sim: the rig's fused depth, the tracked MANO hands and the fitted apple and bowl. MimicGen moves pieces of this one demo to new layouts.</figcaption>
     </figure>
       </div>
     </div>
-  </div>
-</section>
+</dialog>
 
 <!-- ==================================================== LIMITATIONS -->
 <section class="sec tight" id="limits">
@@ -875,12 +1069,27 @@
     <div class="split" style="margin-top:20px">
       <ul class="muted" style="margin:0;padding-left:18px;line-height:1.7">
         <li><b style="color:var(--text)">Open loop.</b> We execute plans open loop, so we cannot correct our actions when the real object deviates from the forecast. Updating the forecast and retargeting from new observations is a natural next step.</li>
-        <li id="rigid-object"><b style="color:var(--text)">One rigid object.</b> Our intention simulator assumes a single rigid object with a known mesh on a tabletop. It cannot model the sliding joints or hinges needed for four EgoVLA tasks (Open Drawer, Close Drawer, Open Laptop, and Stack Can into Drawer).</li>
+        <li id="rigid-object"><b style="color:var(--text)">One rigid object.</b> Our intention simulator currently assumes a single rigid object with a known mesh on a tabletop.</li>
       </ul>
       <ul class="muted" style="margin:0;padding-left:18px;line-height:1.7">
         <li><b style="color:var(--text)">Tracked, not motion capture.</b> We train and evaluate our intention simulator using tracked object poses rather than motion-capture measurements.</li>
       </ul>
     </div>
+  </div>
+</section>
+
+<section class="closing" id="closing" aria-label="Project links">
+  <video muted playsinline data-auto loop preload="none" poster="static/story/closing.jpg" src="static/story/closing.mp4" aria-hidden="true" aria-label="Simulated tasks surrounding the project title"></video>
+  <div>
+    <h2>Dexterous <strong>Foretargeting</strong> from Human Videos</h2>
+    <div class="links">
+      <a class="btn" data-soon="Coming in a week!" role="button" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>Paper</a>
+      <a class="btn" aria-disabled="true" data-soon title="Link coming soon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.5-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .6 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>Code</a>
+      <a class="btn" aria-disabled="true" data-soon title="Link coming soon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6"/></svg>Data</a>
+      <a class="btn" href="#bibtex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg>BibTeX</a>
+    </div>
+
+    <a class="return" href="#top">Back to top ↑</a>
   </div>
 </section>
 
@@ -914,22 +1123,16 @@
 <script src="static/js/clay.js?v=20261124041315"></script>
 <script src="static/js/miniglobe.js?v=20261118010001"></script>
 <script src="static/js/datacloud.js?v=20261118003001"></script>
-<script src="static/js/gentake.js?v=20261119104535"></script>
+<script src="static/js/gentake.js?v=bc2"></script>
 <script src="static/js/wujiik.js?v=20261111160956"></script>
 <script src="static/js/handcam.js?v=20261111160821"></script>
 <script src="static/js/wmfig.js?v=20261121025520"></script>
-<script src="static/js/refine.js?v=20261118161001"></script>
-<script src="static/js/rtwalk.js?v=20261124003531"></script>
-<script src="static/js/otcmp.js?v=20261118130001"></script>
-<script src="static/js/otprint.js?v=20261118061001"></script>
-<script>
-// the contact transport part: how the contact is carried, or off and on side by side
-document.querySelectorAll(".otv button").forEach(function (b, _, all) {
-  b.addEventListener("click", function () {
-    all.forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); document.getElementById(x.dataset.v).hidden = !on; });
-  });
-});
-</script>
+<script src="static/js/rtframe.js?v=2"></script>
+<script src="static/js/refine.js?v=inline5"></script>
+<script src="static/js/rtsearch.js?v=4"></script>
+<script src="static/js/rtwalk.js?v=handsearch6"></script>
+<script src="static/js/otcmp.js?v=framed2"></script>
+<script src="static/js/otprint.js?v=framed2"></script>
 <script>
 // deployment: a run's views (front, corner, ...) swap its clip; the simulated tasks' gallery swaps its four clips
 document.querySelectorAll(".runs.views").forEach(function (g) {
@@ -950,15 +1153,14 @@ document.querySelectorAll(".runs.views").forEach(function (g) {
     b.addEventListener("click", function () {
       all.forEach(function (x) { x.classList.toggle("on", x === b); });
       g.querySelectorAll("figure").forEach(function (f) {
-        var kind = f.classList[1], v = f.querySelector("video"), s = f.querySelector(".spd"), cap = f.querySelector("figcaption");
-        if (cap && !cap.dataset.own) cap.dataset.own = cap.innerHTML;
-        if (data[b.dataset.k].swap && (kind === "wuji_fore" || kind === "mano_fore")) {   // this task's big slot shows the human hand's run
-          var other = kind === "wuji_fore" ? "mano_fore" : "wuji_fore", oc = g.querySelector("figure." + other + " figcaption");
-          kind = other; if (cap && oc) cap.innerHTML = oc.dataset.own || oc.innerHTML;
-        } else if (cap && cap.dataset.own) cap.innerHTML = cap.dataset.own;
-        var sp = data[b.dataset.k][kind].speed;
-        if (!data[b.dataset.k][kind].none) { v.poster = "static/media/sim/" + b.dataset.k + "_" + kind + ".jpg"; v.src = "static/media/sim/" + b.dataset.k + "_" + kind + ".mp4"; if (f.offsetParent) v.play().catch(function () {}); }
-        s.textContent = sp + "\u00d7"; s.hidden = sp <= 1;
+        var kind = f.classList[1], v = f.querySelector("video"), s = f.querySelector(".spd");
+        var task = b.dataset.k, sp = data[task][kind].speed;
+        var source = kind === "wuji_fore" ? "static/story/best12/" + task : "static/media/sim/" + task + "_" + kind;
+        if (!data[task][kind].none) {
+          v.poster = source + ".jpg"; v.src = source + ".mp4";
+          if (f.offsetParent) v.play().catch(function () {});
+        }
+        s.textContent = sp ? sp + "×" : ""; s.hidden = !(sp > 1);
         var d = data[b.dataset.k][kind], m = v.parentNode;
         var ph = m.querySelector(".ph"); if (d.none) { if (!ph) { ph = document.createElement("div"); ph.className = "ph"; m.appendChild(ph); } ph.textContent = d.none; v.pause(); v.removeAttribute("src"); v.load(); v.hidden = true; } else { if (ph) ph.remove(); v.hidden = false; }   // a clip in its own shape (pen writing: the wide view only; its close-ups clip the hand)
         m.style.aspectRatio = d.ar || ""; m.style.maxWidth = d.w || ""; m.style.marginInline = d.w ? "auto" : "";
@@ -981,17 +1183,18 @@ document.querySelectorAll(".runs.views").forEach(function (g) {
 </script>
 <script src="static/js/handson.js?v=20261124041321"></script>
 <script src="static/js/overview.js?v=20261121025231"></script>
-<script src="static/js/deployglobe.js?v=review30"></script>
+<script src="static/js/deployglobe.js?v=gallery3"></script>
 <script src="static/js/egovla.js?v=2"></script>
-<script src="static/js/page.js?v=paper2"></script>
+<script src="static/js/page.js?v=pick1"></script>
 <script>
-// tabbed stages (.rt-tabs: retargeting's three parts, the BC's two): one part shows and runs at a time; the stage keeps
+// tabbed stages (.rt-tabs in the BC data dialog): one part shows and runs at a time; the stage keeps
 // the tallest part's height so the page below does not jump; while in view the parts advance by themselves (data-stay,
 // seconds per part) until a tab is picked or the stage is touched
 document.querySelectorAll(".rt-tabs").forEach(function (box) {
   var btns = [].slice.call(box.querySelectorAll(".rt-tabbar button")), panels = [].slice.call(box.querySelectorAll(".rt-panel")),
       STAY = (box.dataset.stay || "").split(",").map(Number), k = 0, left = STAY[0] || 20, auto = !(window.FT && FT.reduced), seen = false, last = null;
   function fit() {
+    if (box.closest("dialog")) return;   // a dialog scrolls independently of the page
     if (window.innerWidth < 761) { box.style.minHeight = ""; return; }   // a phone stacks each panel tall: no reserved height, no gap under the short ones
     var top = box.querySelector(".rt-tabbar").offsetHeight + 16, m = 0;
     panels.forEach(function (p) { var h = p.hidden; p.hidden = false; m = Math.max(m, p.offsetHeight); p.hidden = h; });
@@ -1020,30 +1223,9 @@ document.querySelectorAll(".rt-tabs").forEach(function (box) {
   if (!bs.length) return;
   function open(i) { k = i; bs.forEach(function (b, j) { b.classList.toggle("open", j === i); }); }
   bs.forEach(function (b, i) { b.addEventListener("click", function () { auto = false; open(i); }); });
-  open(0); setInterval(function () { if (auto) open((k + 1) % bs.length); }, 3500);
+  open(0); setInterval(function () { if (auto && bs[0].offsetWidth) open((k + 1) % bs.length); }, 3500);
 })();
 </script>
-<script>
-/* One retargeter, different hands: the recording chips swap the five-hand video */
-(function () {
-  var f = document.getElementById("hands5"); if (!f) return;
-  var v = f.querySelector("video"), bs = [].slice.call(f.querySelectorAll(".h5-clips button"));
-  bs.forEach(function (b) { b.addEventListener("click", function () {
-    bs.forEach(function (x) { x.classList.toggle("on", x === b); });
-    v.poster = "static/media/hands_" + b.dataset.k + ".jpg"; v.src = "static/media/hands_" + b.dataset.k + ".mp4"; v.play().catch(function () {});
-  }); });
-})();
-</script>
-<script>
-/* On the Wuji hand, without and with the optimizer: the recording chips swap the video */
-(function () {
-  var f = document.getElementById("optVid"); if (!f) return;
-  var v = f.querySelector("video"), bs = [].slice.call(f.querySelectorAll(".h5-clips button"));
-  bs.forEach(function (b) { b.addEventListener("click", function () {
-    bs.forEach(function (x) { x.classList.toggle("on", x === b); });
-    v.poster = "static/media/opt_" + b.dataset.k + ".jpg"; v.src = "static/media/opt_" + b.dataset.k + ".mp4"; v.play().catch(function () {});
-  }); });
-})();
-</script>
+<script src="static/js/retarget.js?v=3"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@
   if (!fig || !window.Clay || !window.THREE) return;
   const T = THREE, C = Clay, canvas = fig.querySelector("canvas");
   const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.outputEncoding = T.sRGBEncoding;
+  r.outputEncoding = T.sRGBEncoding;
   r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(24, 1, 0.01, 20);
   scene.add(new T.HemisphereLight(0xffffff, 0xc9bfb0, 0.62));
@@ -47,10 +47,10 @@
       const ground = new T.Mesh(new T.PlaneGeometry(4, 4), new T.ShadowMaterial({ opacity: 0.16 })); ground.position.z = -0.001; ground.receiveShadow = true; root.add(ground);
       const put = (g, mt) => { const x = new T.Mesh(g, mt); x.castShadow = true; root.add(x); return x; };
       const hand = handI.map(i => put(geos[i], mat.robot)), obj = put(geos[objI], mat.object);
-      humans.forEach(h => { const x = new T.Mesh(h.g, mat.skin); x.frustumCulled = false; x.renderOrder = 2; root.add(x); });
+      const ghosts = humans.map(h => { const x = new T.Mesh(h.g, mat.skin); x.frustumCulled = false; x.renderOrder = 2; root.add(x); return x; });
       const hc = cloud(mat.human, 0.0034, 400), rc = cloud(mat.robotC, 0.0026, 500); obj.add(hc, rc);   // in the object's frame
       scene.add(root);
-      return { tag, root, hand, obj, hc, rc, P: A(`poses_p_${tag}`), Q: A(`poses_q_${tag}`) };
+      return { tag, root, hand, obj, ghosts, hc, rc, P: A(`poses_p_${tag}`), Q: A(`poses_q_${tag}`) };
     });
     const qa = new T.Quaternion(), qb = new T.Quaternion(), m4 = new T.Matrix4();
     function partAt(P, Q, i, f, o) {
@@ -82,9 +82,7 @@
     const f0 = Math.max(0, first - 30);
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let f = f0; f < N; f++) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], ref[f * 7 + k]); hi[k] = Math.max(hi[k], ref[f * 7 + k]); }
-    geos[objI].computeBoundingSphere(); const objR = geos[objI].boundingSphere.radius;
     const c = new T.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, Math.max(0.06, (lo[2] + hi[2]) / 2));
-    const radius = 0.5 * Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) + objR + 0.08;
     // seen across the line from the object to the hands' mean position while they touch
     const hc = new T.Vector3(); let cnt = 0;
     for (const { hv, NV, NH } of humans) for (let f = f0; f < N; f += 6) {
@@ -94,19 +92,18 @@
     }
     const az = (cnt ? Math.atan2(hc.x / cnt - c.x, -(hc.y / cnt - c.y)) : 0) + Math.PI / 2;   // three.js after the -90 deg turn: x stays, y -> -z; then a quarter turn, across the hand
     const center = new T.Vector3(c.x, c.z, -c.y);
-    // the view follows the recorded object half way, close enough for the hands' contact to read
-    const refAt = (f, v) => { const a = Math.max(0, Math.min(N - 1, Math.round(f))) * 7; return v.set(ref[a], ref[a + 2], -ref[a + 1]); };
-    const near = Math.max(0.24, objR + 0.17);
-    return { sides, place, N, f0, FPS: m.fps, center, radius, near, refAt, az };
+    const subjects = sides.flatMap(s => [s.obj, ...s.hand, ...s.ghosts]);
+    return { sides, place, N, f0, FPS: m.fps, center, subjects, az };
   }
 
   // ---- view and playback
   const playBtn = fig.querySelector(".otc-play"), prog = fig.querySelector(".otc-bar i"), clipBtns = [...fig.querySelectorAll(".otc-clips button")];
   let t = 0, paused = false, visible = false, last = null, azOff = 0, elOff = 0, drag = null;
-  const look = new T.Vector3(), lookT = new T.Vector3();
+  const dir = new T.Vector3(), fitGrasp = FT.graspCamera(camera);
+  let cut = true;
   function use(clip) {
     if (cur) cur.sides.forEach(s => { s.root.visible = false; });
-    cur = clip; t = clip.f0; look.copy(clip.center).lerp(clip.refAt(t, lookT), 0.5);
+    cur = clip; t = clip.f0; azOff = elOff = 0; cut = true;
     key.target.position.copy(clip.center); key.position.copy(clip.center).add(new T.Vector3(-0.35, 2.0, 0.55));
     fig.classList.add("ready");
   }
@@ -138,20 +135,20 @@
     requestAnimationFrame(frame);
     if (!visible || document.hidden || !cur) return;
     const s = now / 1000, dt = last == null ? 0 : Math.min(0.05, s - last); last = s;
-    if (!paused) { t += dt * cur.FPS * 0.8; if (t >= cur.N - 1) t = cur.f0; }
+    if (!paused) { t += dt * cur.FPS * 0.8; if (t >= cur.N - 1) { t = cur.f0; cut = true; } }
     cur.place(t);
     prog.style.width = `${(100 * (t - cur.f0) / (cur.N - 1 - cur.f0)).toFixed(2)}%`;
     const rect = canvas.getBoundingClientRect(), w = Math.round(rect.width), h = Math.round(rect.height);
     if (!w || !h) return;
-    if (canvas.width !== Math.round(w * r.getPixelRatio()) || canvas.height !== Math.round(h * r.getPixelRatio())) r.setSize(w, h, false);
+    FT.sizeGrasp(r, w, h);
     const stack = w < 600, vw = stack ? w : w / 2, vh = stack ? h / 2 : h;   // a phone stacks the two halves
     fig.classList.toggle("stack", stack);
     camera.aspect = vw / vh; camera.updateProjectionMatrix();
-    const a = cur.az + azOff + (FT.reduced || drag ? 0 : 0.12 * Math.sin(s * 0.2)), e = 0.2 + elOff;
-    look.lerp(lookT.copy(cur.center).lerp(cur.refAt(t, lookT.clone()), 0.5), Math.min(1, dt * 3));
-    const dist = cur.near / Math.sin(camera.fov * Math.PI / 360) * 0.62 * Math.max(1, 0.8 * vh / vw);   // a tall half backs off
-    camera.position.set(look.x + dist * Math.cos(e) * Math.sin(a), look.y + dist * Math.sin(e), look.z + dist * Math.cos(e) * Math.cos(a));
-    camera.lookAt(look);
+    const a = cur.az + azOff, e = .37 + elOff;
+    dir.set(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a));
+    for (const sd of cur.sides) sd.root.updateMatrixWorld(true);
+    fitGrasp(dir, cur.subjects, Math.min(.31, (stack ? 63 : 95) / vh), Math.min(.21, 58 / vh), cut);
+    cut = false;
     r.setScissorTest(true);
     cur.sides.forEach((sd, i) => {
       cur.sides.forEach(o => { o.root.visible = o === sd; });

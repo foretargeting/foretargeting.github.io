@@ -8,17 +8,32 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/sim.css">
-<link rel="stylesheet" href="css/embed.css?v=20261124004315">
+<link rel="stylesheet" href="css/embed.css?v=grasp6">
 </head>
 <body>
 <!-- The interactive simulator: both manosim hands drive the pose world model (base-900) in the browser.
      js/hand.js: the capsule hand; js/sim.js: scene, model clock, keyboard and live-hands modes. -->
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><b>Object World</b><span>interactive simulator</span></div>
+    <div class="brand"><b>Object World</b><button type="button" id="chooseObject" aria-controls="objectPanel" aria-expanded="false" title="Choose an object"><span id="objectName"></span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg></button></div>
     <div class="seg" id="modes" role="tablist" aria-label="How you drive the hands">
       <button type="button" role="tab" class="on" data-mode="keys">Keyboard</button>
       <button type="button" role="tab" data-mode="live">Live hands</button>
+    </div>
+    <div class="dock" id="dock" role="group" aria-label="Guided hand controls">
+      <button type="button" id="pick" title="Guide the hands to pick up or set down the object (1)">Pick up</button>
+      <div class="pad" role="group" aria-label="Move the hands">
+        <button type="button" data-move="ArrowLeft" aria-label="Move left">←</button>
+        <button type="button" data-move="ArrowUp" aria-label="Move forward">↑</button>
+        <button type="button" data-move="ArrowDown" aria-label="Move back">↓</button>
+        <button type="button" data-move="ArrowRight" aria-label="Move right">→</button>
+      </div>
+      <button type="button" id="release" title="Open both hands (2)">Open</button>
+    </div>
+    <div class="toolbar">
+      <button type="button" id="view" title="Reset view" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button type="button" id="reset" title="Reset hands and object (Backspace)"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1.3 7"/></svg>Reset</button>
+      <button type="button" id="pause" title="Pause or resume (Space)">Pause</button>
     </div>
     <div class="ckpt" id="ckpt"></div>
   </header>
@@ -27,7 +42,7 @@
     <div class="stage" id="stage">
       <canvas tabindex="0" aria-label="The desk, the object and both hands"></canvas>
       <p class="hud" id="hud"></p>
-      <button type="button" class="pill pause" id="pause">Pause</button>
+      <div class="help" id="help" role="status"></div>
       <div class="keycast" id="keycast" hidden aria-hidden="true"></div>
       <div class="gate" id="gate">
         <button type="button" class="start" id="start">Start the simulator</button>
@@ -36,71 +51,86 @@
     </div>
 
     <aside class="panel">
-      <section>
-        <div class="row">
-          <h2>Object</h2>
-          <div class="seg small" id="groups" role="tablist" aria-label="Object set"></div>
-        </div>
-        <div class="objects" id="objects" role="group" aria-label="Object"></div>
-        <div class="row actions">
-          <button type="button" class="pill" id="reset">Reset <kbd>⌫</kbd></button>
-          <button type="button" class="pill" id="view">Reset view</button>
-          <label class="check"><input type="checkbox" id="ghost" checked> Show where the hands are now</label>
-          <label class="check"><input type="checkbox" id="cast"> Show the keys on the stage</label>
-        </div>
-      </section>
+      <div class="panel-tabs seg" role="group" aria-label="Simulator panel">
+        <button type="button" class="on" id="controlsTab" aria-controls="keysPanel" aria-pressed="true">Controls</button>
+        <button type="button" id="objectsTab" aria-controls="objectPanel" aria-pressed="false">Objects</button>
+      </div>
+      <div class="panel-body">
+        <section id="objectPanel" hidden>
+          <div class="row">
+            <div class="seg small" id="groups" role="tablist" aria-label="Object set"></div>
+          </div>
+          <div class="objects" id="objects" role="group" aria-label="Object"></div>
+          <p class="fine">The model never saw the 12 held-out objects in training.</p>
+        </section>
 
-      <section id="keysPanel">
-        <h2>Keys</h2>
-        <table class="keys">
-          <thead><tr><th></th><th><i class="dot l"></i>Left hand</th><th><i class="dot r"></i>Right hand</th></tr></thead>
-          <tbody>
-            <tr><td>Move over the desk</td>
-              <td><kbd data-code="KeyW">W</kbd><kbd data-code="KeyA">A</kbd><kbd data-code="KeyS">S</kbd><kbd data-code="KeyD">D</kbd></td>
-              <td><kbd data-code="KeyU">U</kbd><kbd data-code="KeyH">H</kbd><kbd data-code="KeyJ">J</kbd><kbd data-code="KeyK">K</kbd></td></tr>
-            <tr><td>Lower, raise</td>
-              <td><kbd data-code="KeyQ">Q</kbd><kbd data-code="KeyE">E</kbd></td>
-              <td><kbd data-code="KeyY">Y</kbd><kbd data-code="KeyI">I</kbd></td></tr>
-            <tr><td>Roll about the palm direction</td>
-              <td><kbd data-code="KeyZ">Z</kbd><kbd data-code="KeyX">X</kbd></td>
-              <td><kbd data-code="KeyB">B</kbd><kbd data-code="KeyN">N</kbd></td></tr>
-            <tr><td>Turn about the palm normal</td>
-              <td><kbd data-code="KeyC">C</kbd><kbd data-code="KeyV">V</kbd></td>
-              <td><kbd data-code="KeyM">M</kbd><kbd data-code="Comma">,</kbd></td></tr>
-            <tr><td>Open, close the grasp</td>
-              <td><kbd data-code="KeyR">R</kbd><kbd data-code="KeyF">F</kbd></td>
-              <td><kbd data-code="KeyO">O</kbd><kbd data-code="KeyL">L</kbd></td></tr>
-          </tbody>
-        </table>
-        <p class="fine">Hold several keys at once: both hands move together. <kbd class="wide">Shift</kbd> slows everything for fine moves, <kbd class="wide">Space</kbd> pauses. Fingers stop on the object; press close again to squeeze through it. Drag the scene to look around, scroll to zoom.</p>
-      </section>
+        <section id="keysPanel">
+          <table class="keys">
+            <thead><tr><th></th><th><i class="dot l"></i>Left hand</th><th><i class="dot r"></i>Right hand</th></tr></thead>
+            <tbody>
+              <tr><td>Move</td>
+                <td><kbd data-code="KeyW">W</kbd><kbd data-code="KeyA">A</kbd><kbd data-code="KeyS">S</kbd><kbd data-code="KeyD">D</kbd></td>
+                <td><kbd data-code="KeyU">U</kbd><kbd data-code="KeyH">H</kbd><kbd data-code="KeyJ">J</kbd><kbd data-code="KeyK">K</kbd></td></tr>
+              <tr><td>Lower, raise</td>
+                <td><kbd data-code="KeyQ">Q</kbd><kbd data-code="KeyE">E</kbd></td>
+                <td><kbd data-code="KeyY">Y</kbd><kbd data-code="KeyI">I</kbd></td></tr>
+              <tr><td>Open, close</td>
+                <td><kbd data-code="KeyR">R</kbd><kbd data-code="KeyF">F</kbd></td>
+                <td><kbd data-code="KeyO">O</kbd><kbd data-code="KeyL">L</kbd></td></tr>
+              <tr><td>Roll</td>
+                <td><kbd data-code="KeyZ">Z</kbd><kbd data-code="KeyX">X</kbd></td>
+                <td><kbd data-code="KeyB">B</kbd><kbd data-code="KeyN">N</kbd></td></tr>
+              <tr><td>Turn</td>
+                <td><kbd data-code="KeyC">C</kbd><kbd data-code="KeyV">V</kbd></td>
+                <td><kbd data-code="KeyM">M</kbd><kbd data-code="Comma">,</kbd></td></tr>
+              <tr><td>Tilt</td>
+                <td><kbd data-code="KeyT">T</kbd><kbd data-code="KeyG">G</kbd></td>
+                <td><kbd data-code="KeyP">P</kbd><kbd data-code="Semicolon">;</kbd></td></tr>
+            </tbody>
+          </table>
+          <div class="shortcuts">
+            <span><kbd data-code="Digit1">1</kbd> Lift / set down</span>
+            <span><kbd data-code="Digit2">2</kbd> Open hands</span>
+            <span><kbd>Shift</kbd> Fine control</span>
+            <span><kbd>Space</kbd> Pause</span>
+          </div>
+          <p class="fine">Press <b>E + I</b> together to raise both hands. Drag to orbit and scroll to zoom.</p>
+          <div class="row actions">
+            <label class="check"><input type="checkbox" id="ghost" checked> Show current hand positions</label>
+            <label class="check"><input type="checkbox" id="cast"> Show the keys on the stage</label>
+          </div>
+        </section>
 
-      <section id="livePanel" hidden>
-        <h2>Live hands</h2>
-        <p class="fine">Your tracked hands drive the manosim hands, as in the viser app, but the model runs here in the browser. Start <code>hand_stream.py</code> on this computer, then connect.</p>
-        <div class="row">
-          <input type="text" id="streamUrl" value="http://localhost:8765/hands" spellcheck="false" aria-label="Hand stream address">
-          <button type="button" class="pill" id="connect">Connect</button>
-        </div>
-        <div class="row actions">
-          <button type="button" class="pill" id="recal" disabled>Recalibrate</button>
-          <span class="status" id="streamStatus">Not connected</span>
-        </div>
-        <p class="fine">Recalibrate starts a 3 s get-ready countdown: hold your hands still, and that pose becomes the ready pose on the desk.</p>
-      </section>
+        <section id="livePanel" hidden>
+          <h2>Live hands</h2>
+          <p class="fine">Your tracked hands drive the manosim hands, as in the viser app, but the model runs here in the browser. Start <code>hand_stream.py</code> on this computer, then connect.</p>
+          <div class="row">
+            <input type="text" id="streamUrl" value="http://localhost:8765/hands" spellcheck="false" aria-label="Hand stream address">
+            <button type="button" class="pill" id="connect">Connect</button>
+          </div>
+          <div class="row actions">
+            <button type="button" class="pill" id="recal" disabled>Recalibrate</button>
+            <span class="status" id="streamStatus">Not connected</span>
+          </div>
+          <p class="fine">Recalibrate starts a 3 s get-ready countdown: hold your hands still, and that pose becomes the ready pose on the desk.</p>
+        </section>
 
-      <details class="more">
-        <summary>How it works</summary>
-        <p class="fine">Our intention simulator runs in your browser, ten times a second. It sees both hands, the object's shape and its last few poses, and predicts where the object goes next. Nothing is physically simulated.</p>
-        <p class="fine">The solid hands trail your keys by 0.2 s, because the model also reads where the hands are about to go. The faint hands are where yours are now.</p>
-        <p class="fine">The model never saw the held-out objects in training. Scans come from our Aria recordings; the rest are simulation meshes.</p>
-      </details>
+        <details class="more">
+          <summary>How it works</summary>
+          <p class="fine">Pick up guides one or two hands based on the object’s size. The model can predict a slip or a missed grasp. Try another angle with the keyboard.</p>
+          <p class="fine">Our intention simulator runs in your browser, ten times a second. It sees both hands, the object's shape and its last few poses, and predicts where the object goes next. Nothing is physically simulated.</p>
+          <p class="fine">The solid hands trail your keys by 0.2 s, because the model also reads where the hands are about to go. The faint hands are where yours are now.</p>
+          <p class="fine">Scans come from our Aria recordings. The other objects use simulation meshes.</p>
+          <p id="timing" class="fine"></p>
+        </details>
+      </div>
     </aside>
   </main>
 </div>
 
 <script src="vendor/three.min.js"></script>
 <script src="js/hand.js"></script>
-<script src="js/sim.js?v=20261126131000"></script>
+<script src="js/pickup.js?v=grasp6"></script>
+<script src="js/sim.js?v=grasp6"></script>
 </body>
 </html>
